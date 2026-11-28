@@ -13,15 +13,15 @@
         <AssemblyTitle>abeMeda Catalog</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.1</Version>
+        <Version>0.1.2</Version>
         <PackageId>SkyCD.Plugin.FileFormat.AbeMeda</PackageId>
         <Description>Import native abeMeda catalogs, XML catalogs, and compatible NeoFinder text exports.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageLicenseFile>LICENSE</PackageLicenseFile>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda</PackageProjectUrl>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda</RepositoryUrl>
     </PropertyGroup>
     <ItemGroup>
-        <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+        <None Include="../../README.md;../../LICENSE;../../NOTICE-SkyCD-BSD-2-Clause.txt" Pack="true" PackagePath="/" />
     </ItemGroup>
 </Project>
