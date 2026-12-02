@@ -122,7 +122,7 @@ public static class AbeMedaHierarchyBuilder
     {
         var summary = CreateSummary(parseResult, FlatImportMode);
         var nodes = new List<Dictionary<string, object?>>();
-        var nodesById = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal);
+        var nodeIndices = new Dictionary<string, (int Index, bool IsExplicit)>(StringComparer.Ordinal);
 
         foreach (var item in parseResult.Items)
         {
@@ -143,12 +143,15 @@ public static class AbeMedaHierarchyBuilder
 
             var volumeKey = parts[0];
             var volumeId = $"volume:{volumeKey}";
-            if (!nodesById.TryGetValue(volumeId, out var volumeNode))
+            var isVolume = item.Kind == AbeMedaElementKind.Volume;
+            if (AddOrPromoteNode(volumeId, null, "media", volumeKey, isVolume ? item : null))
             {
-                volumeNode = CreateEntryNode(volumeId, null, "media", volumeKey, item, parseResult);
-                nodesById[volumeId] = volumeNode;
-                nodes.Add(volumeNode);
                 summary.Volumes++;
+            }
+
+            if (isVolume)
+            {
+                continue;
             }
 
             var parentId = volumeId;
@@ -157,11 +160,8 @@ public static class AbeMedaHierarchyBuilder
             {
                 relativeParts.Add(parts[i]);
                 var folderId = $"folder:{volumeKey}/{string.Join("/", relativeParts)}";
-                if (!nodesById.TryGetValue(folderId, out _))
+                if (AddOrPromoteNode(folderId, parentId, "folder", parts[i], null))
                 {
-                    var folderNode = CreateEntryNode(folderId, parentId, "folder", parts[i], item, parseResult);
-                    nodesById[folderId] = folderNode;
-                    nodes.Add(folderNode);
                     summary.Folders++;
                 }
 
@@ -169,15 +169,11 @@ public static class AbeMedaHierarchyBuilder
             }
 
             var leafName = parts[^1];
-            var isFolder = item.Kind == AbeMedaElementKind.Folder && item.HasItemChildren;
-            var leafId = isFolder
-                ? $"folder:{volumeKey}/{string.Join("/", parts.Skip(1))}"
-                : $"file:{volumeKey}/{string.Join("/", parts.Skip(1))}";
-            if (!nodesById.ContainsKey(leafId))
+            var isFolder = item.Kind == AbeMedaElementKind.Folder;
+            var type = isFolder ? "folder" : "file";
+            var leafId = $"{type}:{volumeKey}/{string.Join("/", parts.Skip(1))}";
+            if (AddOrPromoteNode(leafId, parentId, type, leafName, item))
             {
-                var leafNode = CreateEntryNode(leafId, parentId, isFolder ? "folder" : "file", leafName, item, parseResult);
-                nodesById[leafId] = leafNode;
-                nodes.Add(leafNode);
                 if (isFolder)
                 {
                     summary.Folders++;
@@ -192,6 +188,24 @@ public static class AbeMedaHierarchyBuilder
         summary.Notes.AddRange(parseResult.SkippedReasons);
         summary.SkippedRows += parseResult.SkippedItemsCount;
         return new AbeMedaReportDocument(nodes, summary);
+
+        bool AddOrPromoteNode(string id, string? parentId, string type, string name, AbeMedaItem? item)
+        {
+            if (!nodeIndices.TryGetValue(id, out var existing))
+            {
+                nodeIndices[id] = (nodes.Count, item is not null);
+                nodes.Add(CreateEntryNode(id, parentId, type, name, item, parseResult));
+                return true;
+            }
+
+            if (!existing.IsExplicit && item is not null)
+            {
+                nodeIndices[id] = (existing.Index, true);
+                nodes[existing.Index] = CreateEntryNode(id, parentId, type, name, item, parseResult);
+            }
+
+            return false;
+        }
     }
 
     private static (string VolumeKey, string? ParentId) ResolveAncestry(
@@ -258,8 +272,22 @@ public static class AbeMedaHierarchyBuilder
         string? parentId,
         string type,
         string name,
-        AbeMedaItem item,
+        AbeMedaItem? item,
         AbeMedaParseResult parseResult)
+    {
+        return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["id"] = id,
+            ["name"] = name,
+            ["parentId"] = parentId,
+            ["type"] = type,
+            ["size"] = item is null ? 0L : ReadSize(item),
+            ["childrenCount"] = 0L,
+            ["properties"] = CreateEntryProperties(item, parseResult)
+        };
+    }
+
+    private static Dictionary<string, object?> CreateEntryProperties(AbeMedaItem? item, AbeMedaParseResult parseResult)
     {
         var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(parseResult.SchemaVersion))
@@ -268,6 +296,10 @@ public static class AbeMedaHierarchyBuilder
         }
 
         properties[SourceProperty] = parseResult.RootElement ?? "AbeMeda";
+        if (item is null)
+        {
+            return properties;
+        }
 
         if (item.Fields.TryGetValue(AbeMedaField.Comment, out var comment) && !string.IsNullOrWhiteSpace(comment))
         {
@@ -311,16 +343,7 @@ public static class AbeMedaHierarchyBuilder
             }
         }
 
-        return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["id"] = id,
-            ["name"] = name,
-            ["parentId"] = parentId,
-            ["type"] = type,
-            ["size"] = ReadSize(item),
-            ["childrenCount"] = 0L,
-            ["properties"] = properties
-        };
+        return properties;
     }
 
     private static void CopyDate(
