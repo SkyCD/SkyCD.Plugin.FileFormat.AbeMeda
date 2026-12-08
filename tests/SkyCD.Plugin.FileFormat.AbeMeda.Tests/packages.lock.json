@@ -73,6 +73,14 @@
           "Microsoft.TestPlatform.ObjectModel": "18.11.0"
         }
       },
+      "SkyCD.Text.Encodings": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
+        "dependencies": {
+          "UTF.Unknown": "2.8.0"
+        }
+      },
       "UTF.Unknown": {
         "type": "Transitive",
         "resolved": "2.8.0",
@@ -123,7 +131,7 @@
         "dependencies": {
           "CsvHelper": "[34.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.2, 3.0.0-alpha.2]",
-          "UTF.Unknown": "[2.8.0, )"
+          "SkyCD.Text.Encodings": "[1.0.0, )"
         }
       }
     }
