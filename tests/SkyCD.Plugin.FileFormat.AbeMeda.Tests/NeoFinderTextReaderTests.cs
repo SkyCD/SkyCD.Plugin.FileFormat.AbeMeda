@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -29,6 +32,49 @@ public sealed class NeoFinderTextReaderTests
         Assert.False(document.Summary.IsPartialReport);
         Assert.Equal('\t', document.Summary.DetectedDelimiter);
         Assert.Contains("Where", document.Summary.DetectedColumns);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WithMultilineCommentAndBlankRows_PreservesComment()
+    {
+        const string text = " \r\nName,Where,Comments,\"Ignored;Column;Header\"\r\n"
+            + "note.txt,Disk:Docs:,\"First, \"\"quoted\"\" line\r\nSecond line\",ignored\r\n"
+            + "  \r\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        Assert.True(plugin.CanHandleContent(stream));
+        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
+        Assert.True(result.Success, result.Error);
+        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        Assert.Equal(',', document.Summary.DetectedDelimiter);
+        Assert.Equal(1, document.Summary.ImportedRecordsCount);
+        var row = Assert.Single(document.Rows, item => item["name"]?.ToString() == "note.txt");
+        var properties = Assert.IsType<Dictionary<string, object?>>(row["properties"]);
+        Assert.Equal("First, \"quoted\" line\nSecond line", properties["Comments"]);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WithPipeDelimitedNeoFinderHeader_DetectsAndImports()
+    {
+        const string text = "Name|Where|Comments\n"
+            + "note.txt|Disk:Docs:|Example report\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        Assert.True(plugin.CanHandleContent(stream));
+        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
+        Assert.True(result.Success, result.Error);
+        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        Assert.Equal('|', document.Summary.DetectedDelimiter);
+        Assert.Contains(document.Rows, row => row["name"]?.ToString() == "note.txt");
+    }
+
+    [Fact]
+    public void CanHandleContent_WithUnrelatedPipeDelimitedHeader_ReturnsFalse()
+    {
+        const string text = "Name|Description|Status\nReport|Example|Open\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        Assert.False(plugin.CanHandleContent(stream));
     }
 
     [Fact]

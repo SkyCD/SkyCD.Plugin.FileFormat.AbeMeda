@@ -1,13 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Text.Encodings;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
-using SkyCD.Plugin.FileFormat.Csv.Parsing;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
 
@@ -60,41 +61,16 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
                 return false;
             }
 
-            var text = encoding.Decode(data);
-            var headerLine = ReadFirstNonEmptyLine(text);
-            if (headerLine is null)
+            using var csv = OpenCsv(encoding.Decode(data));
+            while (csv.Read())
             {
-                return false;
+                if (!IsBlankRow(csv))
+                {
+                    return IsNeoFinderHeader(ReadFields(csv));
+                }
             }
 
-            var delimiter = CsvParser.DetectDelimiter(headerLine);
-            var headerFields = CsvParser.ParseLine(headerLine, delimiter);
-            if (headerFields.Count == 0)
-            {
-                return false;
-            }
-
-            // Must NOT match the SkyCD generic CSV layout.
-            if (GenericSkyCdHeaders.SequenceEqual(headerFields, StringComparer.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            // Must NOT match WinCatalog CSV reports (they carry their own path columns).
-            if (headerFields.Any(field =>
-                    field.Equals("Catalog Path", StringComparison.OrdinalIgnoreCase) ||
-                    field.Equals("File Path", StringComparison.OrdinalIgnoreCase)))
-            {
-                return false;
-            }
-
-            var columns = headerFields.Select(NeoFinderTextProfile.MapColumn).ToList();
-            var hasName = columns.Contains(NeoFinderTextColumn.Name);
-            var hasLocation = columns.Contains(NeoFinderTextColumn.Path)
-                || columns.Contains(NeoFinderTextColumn.Volume)
-                || columns.Contains(NeoFinderTextColumn.Catalog);
-
-            return hasName && hasLocation;
+            return false;
         }
         catch
         {
@@ -107,6 +83,31 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
                 stream.Position = initialPosition;
             }
         }
+    }
+
+    private static bool IsNeoFinderHeader(List<string> headerFields)
+    {
+        // Must NOT match the SkyCD generic CSV layout.
+        if (GenericSkyCdHeaders.SequenceEqual(headerFields, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // Must NOT match WinCatalog CSV reports (they carry their own path columns).
+        if (headerFields.Any(field =>
+                field.Equals("Catalog Path", StringComparison.OrdinalIgnoreCase) ||
+                field.Equals("File Path", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var columns = headerFields.Select(NeoFinderTextProfile.MapColumn).ToList();
+        var hasName = columns.Contains(NeoFinderTextColumn.Name);
+        var hasLocation = columns.Contains(NeoFinderTextColumn.Path)
+            || columns.Contains(NeoFinderTextColumn.Volume)
+            || columns.Contains(NeoFinderTextColumn.Catalog);
+
+        return hasName && hasLocation;
     }
 
     public async Task<FileFormatReadResult> ReadAsync(
@@ -124,13 +125,19 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
 
             request.Progress?.Report(10);
 
-            var text = encoding.Decode(data);
+            using var csv = OpenCsv(encoding.Decode(data));
+            var rows = new List<List<string>>();
+            while (await csv.ReadAsync(cancellationToken))
+            {
+                if (!IsBlankRow(csv))
+                {
+                    rows.Add(ReadFields(csv));
+                }
+            }
 
-            using var reader = new StringReader(text);
-            var parseResult = await CsvParser.ReadCsvAsync(reader, null, cancellationToken);
             request.Progress?.Report(50);
 
-            if (parseResult.Rows.Count == 0)
+            if (rows.Count == 0)
             {
                 throw new NeoFinderTextCorruptHeaderException();
             }
@@ -138,7 +145,7 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
             var fileStem = Path.GetFileNameWithoutExtension(
                 request.FileName ?? request.SourcePath ?? "NeoFinder");
             var document = NeoFinderTextHierarchyBuilder.Build(
-                parseResult.Rows, parseResult.Delimiter, encoding.DisplayName, fileStem, cancellationToken);
+                rows, csv.Separator, encoding.DisplayName, fileStem, cancellationToken);
             request.Progress?.Report(100);
 
             return new FileFormatReadResult
@@ -180,19 +187,32 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
         });
     }
 
-    private static string? ReadFirstNonEmptyLine(string text)
+    private static CsvReader OpenCsv(string text)
     {
-        using var reader = new StringReader(text);
-        while (reader.ReadLine() is { } line)
+        var normalizedText = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        return CsvReader.Create(new StringReader(normalizedText), new CsvReaderOptions
         {
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                return line;
-            }
+            DetectSeparatorHint = false,
+            HasHeader = false,
+            SkipEmptyLines = true,
+            MalformedData = CsvMalformedDataHandling.Recover,
+            AllowLineBreaksInQuotes = true
+        }, leaveOpen: false);
+    }
+
+    private static List<string> ReadFields(CsvReader reader)
+    {
+        var fields = new List<string>(reader.FieldCount);
+        for (var index = 0; index < reader.FieldCount; index++)
+        {
+            fields.Add(reader.GetString(index));
         }
 
-        return null;
+        return fields;
     }
+
+    private static bool IsBlankRow(CsvReader reader) =>
+        reader.FieldCount == 1 && string.IsNullOrWhiteSpace(reader.GetString(0));
 
     private static byte[] ReadAllBytes(Stream stream)
     {
