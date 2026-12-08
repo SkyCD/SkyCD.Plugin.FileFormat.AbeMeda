@@ -54,6 +54,30 @@ public sealed class NeoFinderTextReaderTests
     }
 
     [Fact]
+    public async Task ReadAsync_WithPipeDelimitedNeoFinderHeader_DetectsAndImports()
+    {
+        const string text = "Name|Where|Comments\n"
+            + "note.txt|Disk:Docs:|Example report\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        Assert.True(plugin.CanHandleContent(stream));
+        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
+        Assert.True(result.Success, result.Error);
+        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        Assert.Equal('|', document.Summary.DetectedDelimiter);
+        Assert.Contains(document.Rows, row => row["name"]?.ToString() == "note.txt");
+    }
+
+    [Fact]
+    public void CanHandleContent_WithUnrelatedPipeDelimitedHeader_ReturnsFalse()
+    {
+        const string text = "Name|Description|Status\nReport|Example|Open\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        Assert.False(plugin.CanHandleContent(stream));
+    }
+
+    [Fact]
     public async Task ReadAsync_WithMacPaths_PreservesHierarchy()
     {
         using var stream = NeoFinderTextFixture.CreateMacPathExport();
