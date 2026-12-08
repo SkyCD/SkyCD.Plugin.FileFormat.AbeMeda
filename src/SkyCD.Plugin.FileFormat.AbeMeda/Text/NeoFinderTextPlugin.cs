@@ -1,13 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Text.Encodings;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
-using SkyCD.Plugin.FileFormat.Csv.Parsing;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
 
@@ -67,12 +68,13 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
                 return false;
             }
 
-            var delimiter = CsvParser.DetectDelimiter(headerLine);
-            var headerFields = CsvParser.ParseLine(headerLine, delimiter);
-            if (headerFields.Count == 0)
+            using var header = OpenCsv(headerLine, DetectHeaderDelimiter(headerLine), allowLineBreaks: false);
+            if (!header.Read())
             {
                 return false;
             }
+
+            var headerFields = ReadFields(header);
 
             // Must NOT match the SkyCD generic CSV layout.
             if (GenericSkyCdHeaders.SequenceEqual(headerFields, StringComparer.OrdinalIgnoreCase))
@@ -124,13 +126,27 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
 
             request.Progress?.Report(10);
 
-            var text = encoding.Decode(data);
+            var text = encoding.Decode(data)
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n');
+            var headerLine = ReadFirstNonEmptyLine(text)
+                ?? throw new NeoFinderTextCorruptHeaderException();
 
-            using var reader = new StringReader(text);
-            var parseResult = await CsvParser.ReadCsvAsync(reader, null, cancellationToken);
+            var delimiter = DetectHeaderDelimiter(headerLine);
+            using var csv = OpenCsv(text, delimiter, allowLineBreaks: true);
+            var rows = new List<List<string>>();
+            while (await csv.ReadAsync(cancellationToken))
+            {
+                var fields = ReadFields(csv);
+                if (fields.Count != 1 || !string.IsNullOrWhiteSpace(fields[0]))
+                {
+                    rows.Add(fields);
+                }
+            }
+
             request.Progress?.Report(50);
 
-            if (parseResult.Rows.Count == 0)
+            if (rows.Count == 0)
             {
                 throw new NeoFinderTextCorruptHeaderException();
             }
@@ -138,7 +154,7 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
             var fileStem = Path.GetFileNameWithoutExtension(
                 request.FileName ?? request.SourcePath ?? "NeoFinder");
             var document = NeoFinderTextHierarchyBuilder.Build(
-                parseResult.Rows, parseResult.Delimiter, encoding.DisplayName, fileStem, cancellationToken);
+                rows, delimiter, encoding.DisplayName, fileStem, cancellationToken);
             request.Progress?.Report(100);
 
             return new FileFormatReadResult
@@ -178,6 +194,75 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
             Success = false,
             Error = "NeoFinder text export is not supported. Format is read-only."
         });
+    }
+
+    private static CsvReader OpenCsv(string text, char separator, bool allowLineBreaks)
+    {
+        return CsvReader.Create(new StringReader(text), new CsvReaderOptions
+        {
+            Separator = separator,
+            HasHeader = false,
+            SkipEmptyLines = true,
+            MalformedData = CsvMalformedDataHandling.Recover,
+            AllowLineBreaksInQuotes = allowLineBreaks
+        }, leaveOpen: false);
+    }
+
+    private static List<string> ReadFields(CsvReader reader)
+    {
+        var fields = new List<string>(reader.FieldCount);
+        for (var index = 0; index < reader.FieldCount; index++)
+        {
+            fields.Add(reader.GetString(index));
+        }
+
+        return fields;
+    }
+
+    private static char DetectHeaderDelimiter(string headerLine)
+    {
+        var commaCount = 0;
+        var semicolonCount = 0;
+        var tabCount = 0;
+        var inQuotes = false;
+
+        for (var index = 0; index < headerLine.Length; index++)
+        {
+            var current = headerLine[index];
+            if (current == '"')
+            {
+                if (inQuotes && index + 1 < headerLine.Length && headerLine[index + 1] == '"')
+                {
+                    index++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+            }
+            else if (!inQuotes)
+            {
+                switch (current)
+                {
+                    case ',': commaCount++; break;
+                    case ';': semicolonCount++; break;
+                    case '\t': tabCount++; break;
+                }
+            }
+        }
+
+        if (semicolonCount > commaCount && semicolonCount > tabCount)
+        {
+            return ';';
+        }
+
+        if (tabCount > commaCount && tabCount > semicolonCount)
+        {
+            return '\t';
+        }
+
+        // NeoFinder imports default to comma when the header has no clear winner.
+        return ',';
     }
 
     private static string? ReadFirstNonEmptyLine(string text)
