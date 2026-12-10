@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
 
@@ -159,16 +158,5 @@ public static class NeoFinderTextFixture
         }
 
         return value;
-    }
-
-    public static FileFormatReadRequest ReadRequest(Stream source, string fileName = "export.txt")
-    {
-        return new FileFormatReadRequest
-        {
-            Source = source,
-            FormatId = "neofinder-text",
-            FileName = fileName,
-            SourcePath = fileName
-        };
     }
 }

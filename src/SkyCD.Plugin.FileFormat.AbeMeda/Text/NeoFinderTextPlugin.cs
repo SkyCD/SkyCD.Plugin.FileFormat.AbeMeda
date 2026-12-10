@@ -1,16 +1,19 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using CsvHelper;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Text.Encodings;
+using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.Text.Encodings;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
+using System;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Text;
 
@@ -23,7 +26,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Text;
 /// <see cref="NeoFinderTextProfile"/> and rejects ambiguous layouts instead of guessing.
 /// The recommended export configuration is documented in <c>docs/plugins/neofinder-text.md</c>.
 /// </remarks>
-public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class NeoFinderTextPlugin : IFileReader, IContentAwareFileFormatCapability
 {
     private static readonly string[] GenericSkyCdHeaders = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
 
@@ -110,81 +113,50 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
         return hasName && hasLocation;
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken),
+            new ReadOnlyDictionary<string, object?>(metadata));
+    }
+
+    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var data = await File.ReadAllBytesAsync(sourcePath, cancellationToken);
+        var encoding = LegacyEncodingDetector.Detect(data) ?? throw new NeoFinderTextUnsupportedEncodingException();
+        string text;
         try
         {
-            var data = await ReadAllBytesAsync(request.Source, cancellationToken);
-            var encoding = LegacyEncodingDetector.Detect(data);
-            if (encoding is null)
-            {
-                throw new NeoFinderTextUnsupportedEncodingException();
-            }
-
-            request.Progress?.Report(10);
-
-            using var csv = OpenCsv(encoding.Decode(data));
-            var rows = new List<List<string>>();
-            while (await csv.ReadAsync(cancellationToken))
-            {
-                if (!IsBlankRow(csv))
-                {
-                    rows.Add(ReadFields(csv));
-                }
-            }
-
-            request.Progress?.Report(50);
-
-            if (rows.Count == 0)
-            {
-                throw new NeoFinderTextCorruptHeaderException();
-            }
-
-            var fileStem = Path.GetFileNameWithoutExtension(
-                request.FileName ?? request.SourcePath ?? "NeoFinder");
-            var document = NeoFinderTextHierarchyBuilder.Build(
-                rows, csv.Separator, encoding.DisplayName, fileStem, cancellationToken);
-            request.Progress?.Report(100);
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = document
-            };
+            text = encoding.Decode(data);
         }
         catch (DecoderFallbackException)
         {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = new NeoFinderTextUnsupportedEncodingException().Message
-            };
+            throw new NeoFinderTextUnsupportedEncodingException();
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
-    }
 
-    public Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(new FileFormatWriteResult
+        using var csv = OpenCsv(text);
+        var rows = new List<List<string>>();
+        while (await csv.ReadAsync(cancellationToken))
         {
-            Success = false,
-            Error = "NeoFinder text export is not supported. Format is read-only."
-        });
+            if (!IsBlankRow(csv))
+            {
+                rows.Add(ReadFields(csv));
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            throw new NeoFinderTextCorruptHeaderException();
+        }
+
+        var document = NeoFinderTextHierarchyBuilder.Build(rows, csv.Separator, encoding.DisplayName,
+            Path.GetFileNameWithoutExtension(sourcePath), cancellationToken);
+        foreach (var item in AbeMedaImportItems.Create(document.Rows, document.Summary, metadata, cancellationToken))
+        {
+            yield return item;
+        }
+
     }
 
     private static CsvReader OpenCsv(string text)
@@ -218,13 +190,6 @@ public sealed class NeoFinderTextPlugin : IFileFormatPluginCapability, IContentA
     {
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
-        return buffer.ToArray();
-    }
-
-    private static async Task<byte[]> ReadAllBytesAsync(Stream stream, CancellationToken cancellationToken)
-    {
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer, cancellationToken);
         return buffer.ToArray();
     }
 }
