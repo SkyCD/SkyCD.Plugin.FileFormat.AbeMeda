@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.AbeMeda.Models;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
@@ -25,35 +27,41 @@ public sealed class AbeMedaXmlReaderTests
         var xml = $"<NeoFinder><FindResults>{rows}{(hasVolume ? volume : "")}</FindResults></NeoFinder>";
         using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
 
-        var result = await new AbeMedaPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            Source = source,
-            FormatId = "abemeda-xml",
-            FileName = "flat.xml",
-            SourcePath = "flat.xml"
-        });
-
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<AbeMedaReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(), source, "flat.xml");
         Assert.Equal("Flat", document.Summary.ImportMode);
         Assert.Equal(1, document.Summary.Volumes);
         Assert.Equal(1, document.Summary.Folders);
         Assert.Equal(1, document.Summary.Files);
-        Assert.Equal(3, document.Count);
+        Assert.Equal(3, document.Rows.Count);
 
-        AssertRow("volume:Vol", "media", null, 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
-        AssertRow("folder:Vol/A", "folder", "volume:Vol", 0, hasFolder ? "Folder comment" : null, hasFolder ? "/Vol/A" : null);
-        AssertRow("file:Vol/A/x.txt", "file", "folder:Vol/A", 123, "File comment", "/Vol/A/x.txt");
+        AssertRow("volume:Vol", CatalogRecordKind.Media, null, 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
+        AssertRow("folder:Vol/A", CatalogRecordKind.Folder, "volume:Vol", 0, hasFolder ? "Folder comment" : null, hasFolder ? "/Vol/A" : null);
+        AssertRow("file:Vol/A/x.txt", CatalogRecordKind.File, "folder:Vol/A", 123, "File comment", "/Vol/A/x.txt");
 
-        void AssertRow(string id, string type, string? parentId, long size, string? comment, string? path)
+        void AssertRow(string id, CatalogRecordKind kind, string? parentId, long size, string? comment, string? path)
         {
-            var row = Assert.Single(document.Rows, entry => Equals(entry["id"], id));
-            Assert.Equal(type, row["type"]);
-            Assert.Equal(parentId, row["parentId"]);
-            Assert.Equal(size, row["size"]);
-            var properties = Assert.IsType<Dictionary<string, object?>>(row["properties"]);
+            var row = Assert.Single(document.Rows, entry => Equals(entry.Id, id));
+            Assert.Equal(kind, row.Kind);
+            Assert.Equal(parentId, row.ParentId);
+            Assert.Equal(size, row.Size);
+            var properties = row.Properties;
             Assert.Equal(comment, properties.GetValueOrDefault("Comment"));
             Assert.Equal(path, properties.GetValueOrDefault("OriginalPath"));
         }
+    }
+
+    [Fact]
+    public async Task ReadAsync_NestedFixture_PreservesDistinctPathsAndUnicodeMetadata()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "AbeMeda", "nested-two-volumes.xml");
+        var report = await AbeMedaReaderFixture.ReadAsync<AbeMedaImportSummary>(new AbeMedaPlugin(), path);
+
+        Assert.Equal(2, report.Summary.Volumes);
+        Assert.Equal("6.2", report.Summary.SchemaVersion);
+        Assert.Equal(2, report.Rows.Count(row => row.Name == "readme.txt"));
+        var music = Assert.Single(report.Rows, row => row.Id == "file:Backup 2024/Musik/Grüße.mp3");
+        Assert.Equal("folder:Backup 2024/Musik", music.ParentId);
+        Assert.Equal(4500000L, music.Size);
+        Assert.Equal("Künstler", music.Properties["AbeMeda.File.Artist"]);
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -5,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
@@ -19,15 +21,13 @@ public sealed class NeoFinderTextReaderTests
     public async Task ReadAsync_WithStandardExport_BuildsHierarchy()
     {
         using var stream = NeoFinderTextFixture.CreateStandardExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
-        Assert.True(document.Count >= 5);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
+        Assert.True(document.Rows.Count >= 5);
 
         var rows = document.Rows.ToList();
-        Assert.Contains(rows, r => r["kind"]?.ToString() == "media");
-        Assert.Contains(rows, r => r["name"]?.ToString() == "readme.txt");
-        Assert.Contains(rows, r => r["name"]?.ToString() == "crème brûlée.txt");
+        Assert.Contains(rows, r => r.Kind == CatalogRecordKind.Media);
+        Assert.Contains(rows, r => r.Name == "readme.txt");
+        Assert.Contains(rows, r => r.Name == "crème brûlée.txt");
         Assert.Equal(4, document.Summary.ImportedRecordsCount);
         Assert.False(document.Summary.IsPartialReport);
         Assert.Equal('\t', document.Summary.DetectedDelimiter);
@@ -43,13 +43,11 @@ public sealed class NeoFinderTextReaderTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
 
         Assert.True(plugin.CanHandleContent(stream));
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         Assert.Equal(',', document.Summary.DetectedDelimiter);
         Assert.Equal(1, document.Summary.ImportedRecordsCount);
-        var row = Assert.Single(document.Rows, item => item["name"]?.ToString() == "note.txt");
-        var properties = Assert.IsType<Dictionary<string, object?>>(row["properties"]);
+        var row = Assert.Single(document.Rows, item => item.Name == "note.txt");
+        var properties = row.Properties;
         Assert.Equal("First, \"quoted\" line\nSecond line", properties["Comments"]);
     }
 
@@ -61,11 +59,9 @@ public sealed class NeoFinderTextReaderTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
 
         Assert.True(plugin.CanHandleContent(stream));
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         Assert.Equal('|', document.Summary.DetectedDelimiter);
-        Assert.Contains(document.Rows, row => row["name"]?.ToString() == "note.txt");
+        Assert.Contains(document.Rows, row => row.Name == "note.txt");
     }
 
     [Fact]
@@ -81,35 +77,29 @@ public sealed class NeoFinderTextReaderTests
     public async Task ReadAsync_WithMacPaths_PreservesHierarchy()
     {
         using var stream = NeoFinderTextFixture.CreateMacPathExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         var rows = document.Rows.ToList();
-        Assert.Contains(rows, r => r["name"]?.ToString() == "Docs" && r["kind"]?.ToString() == "folder");
-        Assert.Contains(rows, r => r["name"]?.ToString() == "note.txt");
+        Assert.Contains(rows, r => r.Name == "Docs" && r.Kind == CatalogRecordKind.Folder);
+        Assert.Contains(rows, r => r.Name == "note.txt");
     }
 
     [Fact]
     public async Task ReadAsync_WithGermanExport_MapsLocalizedColumns()
     {
         using var stream = NeoFinderTextFixture.CreateGermanExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream, "export.txt"));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream, "export.txt");
         Assert.Equal(';', document.Summary.DetectedDelimiter);
-        Assert.Contains(document.Rows, r => r["name"]?.ToString() == "foto.jpg");
-        var photo = document.Rows.First(r => r["name"]?.ToString() == "foto.jpg");
-        Assert.Equal("2621440", photo["sizeBytes"]?.ToString());
+        Assert.Contains(document.Rows, r => r.Name == "foto.jpg");
+        var photo = document.Rows.First(r => r.Name == "foto.jpg");
+        Assert.Equal(2621440L, photo.Size);
     }
 
     [Fact]
     public async Task ReadAsync_WithMultipleCatalogs_CreatesMediaPerCatalog()
     {
         using var stream = NeoFinderTextFixture.CreateMultiCatalogExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
-        var media = document.Rows.Where(r => r["kind"]?.ToString() == "media").ToList();
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
+        var media = document.Rows.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(2, media.Count);
     }
 
@@ -117,9 +107,7 @@ public sealed class NeoFinderTextReaderTests
     public async Task ReadAsync_WithoutLocationColumns_WarnsAndFlattens()
     {
         using var stream = NeoFinderTextFixture.CreateHeaderOnlyNameExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         Assert.True(document.Summary.IsPartialReport);
         Assert.Contains(document.Summary.SkippedReasons, r => r.StartsWith("Warning:"));
     }
@@ -128,37 +116,32 @@ public sealed class NeoFinderTextReaderTests
     public async Task ReadAsync_WithHeaderlessExport_ReturnsAmbiguousError()
     {
         using var stream = NeoFinderTextFixture.CreateHeaderlessExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("ambiguous", result.Error, System.StringComparison.OrdinalIgnoreCase);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => AbeMedaReaderFixture.ReadAsync(plugin, stream));
+        Assert.Contains("ambiguous", error.Message, System.StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task ReadAsync_WithDuplicateSemanticColumns_ReturnsAmbiguousError()
     {
         using var stream = NeoFinderTextFixture.CreateAmbiguousExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("ambiguous", result.Error, System.StringComparison.OrdinalIgnoreCase);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => AbeMedaReaderFixture.ReadAsync(plugin, stream));
+        Assert.Contains("ambiguous", error.Message, System.StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task ReadAsync_WithEmptyExport_ReturnsEmptyError()
     {
         using var stream = NeoFinderTextFixture.CreateEmptyExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("no importable entries", result.Error);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => AbeMedaReaderFixture.ReadAsync(plugin, stream));
+        Assert.Contains("no importable entries", error.Message);
     }
 
     [Fact]
     public async Task ReadAsync_WithMalformedRows_SkipsWithoutDataLoss()
     {
         using var stream = NeoFinderTextFixture.CreateMalformedExport();
-        var result = await plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
-        Assert.Contains(document.Rows, r => r["name"]?.ToString() == "good.txt");
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
+        Assert.Contains(document.Rows, r => r.Name == "good.txt");
         Assert.Equal(1, document.Summary.SkippedRecordsCount);
     }
 
@@ -169,7 +152,7 @@ public sealed class NeoFinderTextReaderTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() =>
-            plugin.ReadAsync(NeoFinderTextFixture.ReadRequest(stream), cts.Token));
+            AbeMedaReaderFixture.ReadAsync(plugin, stream, cancellationToken: cts.Token));
     }
 
     [Theory]

@@ -1,10 +1,15 @@
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Threading;
+using System;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Native;
 
@@ -14,7 +19,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Native;
 /// layer; the extended <c>.abeMeda7</c>/<c>.neofinder7</c> generation is
 /// recognized but gated until genuine fixtures verify its layout.
 /// </summary>
-public sealed class AbeMedaNativePlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class AbeMedaNativePlugin : IFileReader, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -47,53 +52,29 @@ public sealed class AbeMedaNativePlugin : IFileFormatPluginCapability, IContentA
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var source = request.Source;
-            request.Progress?.Report(10);
-            var name = request.FileName ?? request.SourcePath;
-            var catalog = await Task.Run(
-                () => AbeMedaNativeCatalogReader.Read(source, name, cancellationToken), cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            request.Progress?.Report(85);
-
-            var document = AbeMedaNativeHierarchyBuilder.Build(catalog, ResolveFileStem(name));
-            request.Progress?.Report(100);
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = document
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken),
+            new ReadOnlyDictionary<string, object?>(metadata));
     }
 
-    public Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new FileFormatWriteResult
+        await using var source = File.OpenRead(sourcePath);
+
+        var catalog = await Task.Run(
+            () => AbeMedaNativeCatalogReader.Read(source, sourcePath, cancellationToken), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var document = AbeMedaNativeHierarchyBuilder.Build(catalog, ResolveFileStem(sourcePath));
+        foreach (var item in AbeMedaImportItems.Create(document.Rows, document.Summary, metadata, cancellationToken))
         {
-            Success = false,
-            Error = "abeMeda/NeoFinder native catalog export is not supported. Format is read-only."
-        });
+            yield return item;
+        }
+
     }
 
     private static string ResolveFileStem(string? fileNameOrPath)

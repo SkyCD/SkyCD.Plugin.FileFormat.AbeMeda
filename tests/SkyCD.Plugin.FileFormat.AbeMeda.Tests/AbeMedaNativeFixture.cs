@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Models;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
@@ -167,15 +166,5 @@ public static class AbeMedaNativeFixture
     public static MemoryStream CreateEmptyCatalog()
     {
         return CreateCatalog(catalog => catalog.Entries.Clear());
-    }
-
-    public static FileFormatReadRequest ReadRequest(Stream stream, string fileName = DefaultFileName)
-    {
-        return new FileFormatReadRequest
-        {
-            FormatId = "abemeda-native",
-            Source = stream,
-            FileName = fileName
-        };
     }
 }

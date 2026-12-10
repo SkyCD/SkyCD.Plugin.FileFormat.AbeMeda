@@ -1,11 +1,15 @@
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.AbeMeda.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Threading;
+using System;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda;
 
@@ -14,7 +18,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda;
 /// exports (read-only). Native-catalog fidelity is not promised: thumbnail and preview
 /// payloads are treated as unavailable and retained as presence markers only.
 /// </summary>
-public sealed class AbeMedaPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class AbeMedaPlugin : IFileReader, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -54,65 +58,30 @@ public sealed class AbeMedaPlugin : IFileFormatPluginCapability, IContentAwareFi
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var initialPosition = request.Source.CanSeek ? request.Source.Position : -1;
-            try
-            {
-                if (request.Source.CanSeek && !AbeMedaRecognizer.IsAbeMedaXml(request.Source))
-                {
-                    throw new AbeMedaUnsupportedSchemaException();
-                }
-            }
-            finally
-            {
-                if (initialPosition >= 0 && request.Source.CanSeek)
-                {
-                    request.Source.Position = initialPosition;
-                }
-            }
-
-            request.Progress?.Report(10);
-            var parseResult = await Task.Run(
-                () => AbeMedaParser.Parse(request.Source, cancellationToken), cancellationToken);
-            request.Progress?.Report(50);
-
-            var document = AbeMedaHierarchyBuilder.Compose(parseResult);
-            request.Progress?.Report(100);
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = document
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken),
+            new ReadOnlyDictionary<string, object?>(metadata));
     }
 
-    public Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new FileFormatWriteResult
+        await using var source = File.OpenRead(sourcePath);
+        if (!CanHandleContent(source))
         {
-            Success = false,
-            Error = "abeMeda XML export is not supported. Format is read-only."
-        });
+            throw new AbeMedaUnsupportedSchemaException();
+        }
+
+        var parseResult = await Task.Run(() => AbeMedaParser.Parse(source, cancellationToken), cancellationToken);
+
+        var document = AbeMedaHierarchyBuilder.Compose(parseResult);
+        foreach (var item in AbeMedaImportItems.Create(document.Rows, document.Summary, metadata, cancellationToken))
+        {
+            yield return item;
+        }
+
     }
 }

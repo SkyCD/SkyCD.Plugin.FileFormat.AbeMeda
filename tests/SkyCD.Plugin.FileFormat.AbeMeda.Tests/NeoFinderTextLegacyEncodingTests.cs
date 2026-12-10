@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
-using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
@@ -38,19 +37,10 @@ public sealed class NeoFinderTextLegacyEncodingTests
 
         Assert.True(plugin.CanHandleContent(stream));
 
-        var result = await plugin.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "neofinder-text",
-            Source = stream,
-            FileName = "export.txt",
-            SourcePath = "export.txt"
-        });
-
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<NeoFinderTextReportDocument>(result.Payload);
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream, "export.txt");
         Assert.Equal(expectedEncoding, document.Summary.DetectedEncoding);
-        Assert.Contains(document.Rows, row => Equals(row["name"], name));
-        Assert.DoesNotContain(document.Rows, row => row.Values.Any(value => value?.ToString()?.Contains('\uFFFD') == true));
+        Assert.Contains(document.Rows, row => Equals(row.Name, name));
+        Assert.DoesNotContain(document.Rows, row => row.Name.Contains('\uFFFD') || row.Properties.Values.Any(value => value?.ToString()?.Contains('\uFFFD') == true));
     }
 
     [Fact]
@@ -61,17 +51,9 @@ public sealed class NeoFinderTextLegacyEncodingTests
 
         Assert.False(plugin.CanHandleContent(stream));
 
-        var result = await plugin.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "neofinder-text",
-            Source = stream,
-            FileName = "export.txt",
-            SourcePath = "export.txt"
-        });
-
-        Assert.False(result.Success);
-        Assert.Contains("UTF-8", result.Error);
-        Assert.Contains("not decoded with a lossy fallback", result.Error);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => AbeMedaReaderFixture.ReadAsync(plugin, stream, "export.txt"));
+        Assert.Contains("UTF-8", error.Message);
+        Assert.Contains("not decoded with a lossy fallback", error.Message);
     }
 
     private static string BuildReport(string name, string comment) =>
