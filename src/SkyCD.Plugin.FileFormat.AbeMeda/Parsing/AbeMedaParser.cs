@@ -42,14 +42,36 @@ public static class AbeMedaParser
     public static AbeMedaParseResult Parse(Stream source, CancellationToken cancellationToken)
     {
         using var streamReader = new StreamReader(source, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
-        using var reader = XmlReader.Create(streamReader, CreateSecureSettings());
         try
         {
+            if (source.CanSeek && IsWindowsExport(source))
+            {
+                using var normalized = AbeMedaExportEntities.Normalize(streamReader, cancellationToken);
+                using var exportReader = XmlReader.Create(normalized, CreateSecureSettings());
+                return ParseCore(exportReader, cancellationToken);
+            }
+
+            using var reader = XmlReader.Create(streamReader, CreateSecureSettings());
             return ParseCore(reader, cancellationToken);
         }
         catch (Exception exception) when (exception is XmlException or IOException or NotSupportedException or ArgumentException)
         {
             throw new AbeMedaXmlParseException(exception);
+        }
+    }
+
+    private static bool IsWindowsExport(Stream source)
+    {
+        var position = source.Position;
+        try
+        {
+            using var text = new StreamReader(source, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+            using var reader = XmlReader.Create(text, CreateSecureSettings());
+            return reader.MoveToContent() == XmlNodeType.Element && AbeMedaElementNames.IsWindowsExport(reader.LocalName);
+        }
+        finally
+        {
+            source.Position = position;
         }
     }
 
@@ -100,7 +122,8 @@ public static class AbeMedaParser
                         skippedReasons,
                         ref skippedItemsCount,
                         ref provisionalCounter,
-                        isRootElement);
+                        isRootElement,
+                        AbeMedaElementNames.IsWindowsExport(rootElement));
                     isRootElement = false;
                     break;
 
@@ -157,7 +180,8 @@ public static class AbeMedaParser
         List<string> skippedReasons,
         ref int skippedItemsCount,
         ref int provisionalCounter,
-        bool isRootElement)
+        bool isRootElement,
+        bool isWindowsExport)
     {
         var localName = reader.LocalName;
         var fields = new Dictionary<AbeMedaField, string>();
@@ -183,10 +207,25 @@ public static class AbeMedaParser
             reader.MoveToElement();
         }
 
+        var field = AbeMedaElementNames.MapField(localName);
         var kind = AbeMedaElementNames.ClassifyByName(localName);
+        if (isWindowsExport)
+        {
+            // Catalog and Folder are structural wrappers. The named items carry the complete
+            // parent path, including the volume. Audio/Video and ID3 are metadata containers.
+            field = localName switch
+            {
+                "crDate" => AbeMedaField.Created,
+                "moDate" => AbeMedaField.Modified,
+                _ => field
+            };
+            kind = localName == "Item" ? AbeMedaElementKind.File
+                : field != AbeMedaField.Unknown ? AbeMedaElementKind.Field
+                : AbeMedaElementKind.Unknown;
+        }
         var parentItemFrame = FindParentItemFrame(frames);
 
-        if (AbeMedaElementNames.IsThumbnailName(localName))
+        if (AbeMedaElementNames.IsThumbnailName(localName) || (isWindowsExport && localName == "image"))
         {
             // Thumbnail/cover payloads are presence markers only: native-catalog
             // fidelity is not promised, so payload bytes are never retained.
@@ -205,18 +244,27 @@ public static class AbeMedaParser
 
         if (kind is AbeMedaElementKind.Field)
         {
-            if (parentItemFrame is not null)
+            if (!reader.IsEmptyElement)
             {
-                frames.Push(new ElementFrame(localName, AbeMedaElementNames.MapField(localName), parentItemFrame, extra.Count > 0 ? extra : null));
-                return;
+                frames.Push(parentItemFrame is null
+                    ? new ElementFrame(localName)
+                    : new ElementFrame(localName, field, parentItemFrame, extra.Count > 0 ? extra : null));
             }
 
-            RecordUnsupported(localName, unsupportedFields, unsupportedSeen);
+            if (parentItemFrame is null)
+            {
+                RecordUnsupported(localName, unsupportedFields, unsupportedSeen);
+            }
             return;
         }
 
         if (kind is AbeMedaElementKind.Unknown or AbeMedaElementKind.Transparent)
         {
+            if (reader.IsEmptyElement)
+            {
+                return;
+            }
+
             if (parentItemFrame is not null && !isRootElement)
             {
                 // Field-like leaf inside an entry element whose tag has no catalog meaning.

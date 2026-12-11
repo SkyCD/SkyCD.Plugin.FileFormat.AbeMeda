@@ -125,6 +125,7 @@ public static class AbeMedaHierarchyBuilder
         var nodes = new List<CatalogRecord>();
         var nodeIndices = new Dictionary<string, (int Index, bool IsExplicit)>(StringComparer.Ordinal);
 
+        var isWindowsExport = AbeMedaElementNames.IsWindowsExport(parseResult.RootElement);
         foreach (var item in parseResult.Items)
         {
             if (item is null)
@@ -135,6 +136,10 @@ public static class AbeMedaHierarchyBuilder
             var path = item.Fields.TryGetValue(AbeMedaField.Path, out var rawPath) ? rawPath : string.Empty;
             var name = ResolveEntryName(item, nodes.Count);
             var parts = SplitPath(path, name);
+            if (isWindowsExport && !string.IsNullOrWhiteSpace(path))
+            {
+                parts = [.. parts, name];
+            }
             if (parts.Length == 0)
             {
                 summary.SkippedRows++;
@@ -364,7 +369,7 @@ public static class AbeMedaHierarchyBuilder
         string[] formats =
         [
             "o", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd",
-            "MM/dd/yyyy HH:mm:ss", "MM/dd/yyyy", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy"
+            "MM/dd/yyyy HH:mm:ss", "MM/dd/yyyy", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy HH:mm", "dd.MM.yyyy"
         ];
         if (DateTimeOffset.TryParseExact(trimmed, formats, CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))

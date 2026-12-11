@@ -8,7 +8,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Parsing;
 
 /// <summary>
 /// Orchestrates generation dispatch, header validation, and record parsing.
-/// The extended generation is recognized by suffix but rejected with an
+/// The extended generation is recognized by suffix or signature but rejected with an
 /// actionable diagnostic because its item layout has not been verified.
 /// </summary>
 public static class AbeMedaNativeCatalogReader
@@ -21,7 +21,7 @@ public static class AbeMedaNativeCatalogReader
         ArgumentNullException.ThrowIfNull(source);
 
         var generation = AbeMedaNativeGenerationDetector.Detect(fileNameOrPath);
-        if (generation == AbeMedaNativeGeneration.Extended)
+        if (generation == AbeMedaNativeGeneration.Extended || AbeMedaNativeRecognizer.HasExtendedSignature(source))
         {
             throw new AbeMedaNativeUnsupportedGenerationException("extended");
         }

@@ -6,12 +6,36 @@ using SkyCD.Plugin.FileFormat.AbeMeda.Native.Models;
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Parsing;
 
 /// <summary>
-/// Content-aware recognizer for native abeMeda/NeoFinder catalogs. Requires both
-/// the observed signature and header sentinel so arbitrary files are never
-/// claimed, and restores the stream position on every path.
+/// Content-aware recognizer for native abeMeda/NeoFinder catalogs. Checks the
+/// classic signature and sentinel, or the extended signature, and restores
+/// the stream position on every path.
 /// </summary>
 public static class AbeMedaNativeRecognizer
 {
+    internal static bool HasExtendedSignature(ReadOnlySpan<byte> header) =>
+        header.StartsWith("2DOOWDER"u8);
+
+    internal static bool HasExtendedSignature(Stream stream)
+    {
+        if (!stream.CanSeek || stream.Length < AbeMedaNativeLayout.SignatureLength)
+        {
+            return false;
+        }
+
+        var position = stream.Position;
+        try
+        {
+            Span<byte> signature = stackalloc byte[AbeMedaNativeLayout.SignatureLength];
+            stream.Position = 0;
+            stream.ReadExactly(signature);
+            return HasExtendedSignature(signature);
+        }
+        finally
+        {
+            stream.Position = position;
+        }
+    }
+
     public static bool IsAbeMedaNative(Stream stream)
     {
         if (!stream.CanRead || !stream.CanSeek)
@@ -39,6 +63,11 @@ public static class AbeMedaNativeRecognizer
                 }
 
                 total += read;
+            }
+
+            if (HasExtendedSignature(header))
+            {
+                return true;
             }
 
             if (!header.AsSpan(0, AbeMedaNativeLayout.SignatureLength)

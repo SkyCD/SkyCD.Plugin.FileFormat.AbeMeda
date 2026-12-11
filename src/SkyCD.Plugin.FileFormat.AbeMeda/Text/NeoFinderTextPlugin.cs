@@ -33,9 +33,9 @@ public sealed class NeoFinderTextPlugin : IFileReader, IContentAwareFileFormatCa
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "neofinder-text",
-            DisplayName: "NeoFinder Text Export",
-            Extensions: [".txt", ".tsv"],
-            MimeTypes: ["text/tab-separated-values", "text/plain"],
+            DisplayName: "abeMeda/NeoFinder Text or CSV Export",
+            Extensions: [".txt", ".tsv", ".csv"],
+            MimeTypes: ["text/tab-separated-values", "text/plain", "text/csv"],
             CanRead: true,
             CanWrite: false);
 
@@ -69,7 +69,10 @@ public sealed class NeoFinderTextPlugin : IFileReader, IContentAwareFileFormatCa
             {
                 if (!IsBlankRow(csv))
                 {
-                    return IsNeoFinderHeader(ReadFields(csv));
+                    var header = ReadFields(csv);
+                    return string.Equals(Path.GetExtension(fileName), ".csv", StringComparison.OrdinalIgnoreCase)
+                        ? IsAbeMedaReportHeader(header)
+                        : IsNeoFinderHeader(header);
                 }
             }
 
@@ -87,6 +90,11 @@ public sealed class NeoFinderTextPlugin : IFileReader, IContentAwareFileFormatCa
             }
         }
     }
+
+    private static bool IsAbeMedaReportHeader(List<string> header) =>
+        header.Count == 91 && header[0] == "Name" && header[1] == "Size" &&
+        header[2] == "Path" && header[3] == "Volume" && header[24] == "MP3.Title" &&
+        header[38] == "EXIF.Description" && header[^1] == "FileCheck";
 
     private static bool IsNeoFinderHeader(List<string> headerFields)
     {
