@@ -1,3 +1,4 @@
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.FileFormat.AbeMeda.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Parsing;
@@ -20,6 +21,13 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda;
 /// </summary>
 public sealed class AbeMedaPlugin : IFileReader, IContentAwareFileFormatCapability
 {
+    public AbeMedaPlugin(ITranslationRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(AbeMedaPlugin).Assembly,
+            "SkyCD.Plugin.FileFormat.AbeMeda.Translations."));
+    }
+
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "abemeda-xml",
