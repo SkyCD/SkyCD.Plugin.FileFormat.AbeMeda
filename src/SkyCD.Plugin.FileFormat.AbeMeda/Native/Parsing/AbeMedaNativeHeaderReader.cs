@@ -19,23 +19,20 @@ public static class AbeMedaNativeHeaderReader
 
         if (!source.CanRead || !source.CanSeek)
         {
-            throw new AbeMedaNativeUnsupportedSchemaException(
-                "the source stream must be readable and seekable.");
+            throw new AbeMedaNativeUnsupportedStreamException();
         }
 
         var length = source.Length;
         if (length < AbeMedaNativeLayout.MinimumHeaderBytes)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"the fixed header needs at least {AbeMedaNativeLayout.MinimumHeaderBytes} bytes but the file has {length}.");
+            throw new AbeMedaNativeShortHeaderException(AbeMedaNativeLayout.MinimumHeaderBytes, length);
         }
 
         var reader = new AbeMedaNativeBinaryReader(source, length);
         var signature = reader.ReadBytes(0, AbeMedaNativeLayout.SignatureLength);
         if (!signature.AsSpan().SequenceEqual("DWDRDNBA"u8))
         {
-            throw new AbeMedaNativeUnsupportedSchemaException(
-                $"file signature is {FormatSignature(signature)} instead of '{AbeMedaNativeLayout.SignatureText}'.");
+            throw new AbeMedaNativeInvalidFileSignatureException(FormatSignature(signature), AbeMedaNativeLayout.SignatureText);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -70,52 +67,44 @@ public static class AbeMedaNativeHeaderReader
         var sentinel = reader.ReadUInt32(AbeMedaNativeLayout.SentinelOffset);
         if (sentinel != AbeMedaNativeLayout.SentinelValue)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"header sentinel is 0x{sentinel:X8}; expected 0x{AbeMedaNativeLayout.SentinelValue:X8}.");
+            throw new AbeMedaNativeInvalidHeaderSentinelException(sentinel, AbeMedaNativeLayout.SentinelValue);
         }
 
         if (header.HeaderSize != AbeMedaNativeLayout.SupportedHeaderSize)
         {
-            throw new AbeMedaNativeUnsupportedLayoutException(
-                $"header size is {header.HeaderSize}; expected {AbeMedaNativeLayout.SupportedHeaderSize}");
+            throw new AbeMedaNativeUnsupportedHeaderSizeException(header.HeaderSize, AbeMedaNativeLayout.SupportedHeaderSize);
         }
 
         if (header.EntryStride != AbeMedaNativeLayout.SupportedEntryStride)
         {
-            throw new AbeMedaNativeUnsupportedLayoutException(
-                $"entry stride is {header.EntryStride}; expected {AbeMedaNativeLayout.SupportedEntryStride}");
+            throw new AbeMedaNativeUnsupportedEntryStrideException(header.EntryStride, AbeMedaNativeLayout.SupportedEntryStride);
         }
 
         if (header.BlockSize == 0 || header.BlockSize > AbeMedaNativeLayout.MaxBlockSize)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"block size {header.BlockSize} is outside the supported range.");
+            throw new AbeMedaNativeInvalidBlockSizeException(header.BlockSize);
         }
 
         if (header.EntryCount > AbeMedaNativeLayout.MaxEntries)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"the header declares {header.EntryCount} entries; the limit is {AbeMedaNativeLayout.MaxEntries}.");
+            throw new AbeMedaNativeEntryCountLimitException(header.EntryCount, AbeMedaNativeLayout.MaxEntries);
         }
 
         if (header.SectionOffset < header.HeaderSize)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"section offset 0x{header.SectionOffset:X} precedes the header end 0x{header.HeaderSize:X}.");
+            throw new AbeMedaNativeSectionOverlapsHeaderException(header.SectionOffset, header.HeaderSize);
         }
 
         var sectionEnd = (ulong)header.SectionOffset + header.SectionLength;
         if (sectionEnd > (ulong)length)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"section [0x{header.SectionOffset:X}, 0x{sectionEnd:X}) exceeds the file length {length}.");
+            throw new AbeMedaNativeSectionPastFileEndException(header.SectionOffset, sectionEnd, length);
         }
 
         var entryTableEnd = (ulong)header.HeaderSize + (ulong)header.EntryCount * header.EntryStride;
         if (entryTableEnd > header.SectionOffset)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"the declared entry table ends at 0x{entryTableEnd:X}, past the section start 0x{header.SectionOffset:X}.");
+            throw new AbeMedaNativeEntryTableOverlapsSectionException(entryTableEnd, header.SectionOffset);
         }
     }
 

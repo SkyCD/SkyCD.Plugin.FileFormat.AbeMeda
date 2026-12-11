@@ -48,8 +48,7 @@ public static class NeoFinderTextHierarchyBuilder
 
         if (!columnMap.ContainsKey(NeoFinderTextColumn.Name))
         {
-            throw new NeoFinderTextAmbiguousLayoutException(
-                "No Name column was recognised. Headers are required.");
+            throw new NeoFinderTextMissingNameHeaderException();
         }
 
         var hasLocation = columnMap.ContainsKey(NeoFinderTextColumn.Path)
@@ -143,8 +142,7 @@ public static class NeoFinderTextHierarchyBuilder
 
             if (columnMap.ContainsKey(column))
             {
-                throw new NeoFinderTextAmbiguousLayoutException(
-                    $"Multiple headers map to '{column}'.");
+                throw new NeoFinderTextDuplicateHeaderException(column);
             }
 
             columnMap[column] = index;

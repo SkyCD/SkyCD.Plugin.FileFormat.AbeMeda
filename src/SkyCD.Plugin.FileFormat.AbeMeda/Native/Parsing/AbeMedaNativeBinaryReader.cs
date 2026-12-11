@@ -47,8 +47,7 @@ internal sealed class AbeMedaNativeBinaryReader(Stream stream, long length)
             var read = stream.Read(buffer[total..]);
             if (read == 0)
             {
-                throw new AbeMedaNativeCorruptCatalogException(
-                    $"unexpected end of file at offset 0x{offset + total:X}.");
+                throw new AbeMedaNativeUnexpectedEndOfFileException(offset + total);
             }
 
             total += read;
@@ -59,8 +58,7 @@ internal sealed class AbeMedaNativeBinaryReader(Stream stream, long length)
     {
         if (offset < 0 || count < 0 || (ulong)offset + (ulong)count > (ulong)Length)
         {
-            throw new AbeMedaNativeCorruptCatalogException(
-                $"read of {count} bytes at offset 0x{offset:X} exceeds the file length {Length}.");
+            throw new AbeMedaNativeReadPastFileEndException(count, offset, Length);
         }
     }
 }
