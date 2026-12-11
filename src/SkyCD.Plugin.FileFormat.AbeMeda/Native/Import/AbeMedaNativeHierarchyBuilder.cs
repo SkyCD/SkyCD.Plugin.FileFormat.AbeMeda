@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Models;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 
@@ -27,18 +28,14 @@ public static class AbeMedaNativeHierarchyBuilder
         var mediaName = string.IsNullOrWhiteSpace(fileStem) ? "abeMeda Catalog" : fileStem.Trim();
         var summary = CreateSummary(catalog);
         var handlerCounts = CountHandlers(catalog.Entries, summary);
-        var rows = new List<Dictionary<string, object?>>();
+        var rows = new List<CatalogRecord>();
 
         var mediaId = $"media:{mediaName}";
-        rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        rows.Add(new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
         {
-            ["id"] = mediaId,
-            ["name"] = mediaName,
-            ["parentId"] = null,
-            ["type"] = "media",
-            ["size"] = 0L,
-            ["childrenCount"] = catalog.Entries.Count > 0 ? 1L : 0L,
-            ["properties"] = CreateMediaProperties(catalog, summary, handlerCounts)
+            Size = 0L,
+            ChildrenCount = catalog.Entries.Count > 0 ? 1L : 0L,
+            Properties = CreateMediaProperties(catalog, summary, handlerCounts)
         });
 
         if (catalog.Entries.Count == 0)
@@ -47,15 +44,12 @@ public static class AbeMedaNativeHierarchyBuilder
         }
 
         var artifactFolderId = $"folder:{mediaName}/{ArtifactFolderName}";
-        rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        rows.Add(new CatalogRecord(artifactFolderId, ArtifactFolderName, CatalogRecordKind.Folder)
         {
-            ["id"] = artifactFolderId,
-            ["name"] = ArtifactFolderName,
-            ["parentId"] = mediaId,
-            ["type"] = "folder",
-            ["size"] = 0L,
-            ["childrenCount"] = (long)catalog.Entries.Count,
-            ["properties"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            ParentId = mediaId,
+            Size = 0L,
+            ChildrenCount = (long)catalog.Entries.Count,
+            Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             {
                 ["AbeMedaNativeUnassociated"] = "true",
                 ["AbeMedaNativeArtifactCount"] = catalog.Entries.Count.ToString(CultureInfo.InvariantCulture)
@@ -65,15 +59,12 @@ public static class AbeMedaNativeHierarchyBuilder
         foreach (var entry in catalog.Entries)
         {
             var ordinal = entry.Ordinal.ToString(CultureInfo.InvariantCulture);
-            rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            rows.Add(new CatalogRecord($"file:{mediaName}/{ArtifactFolderName}/{ordinal}", $"Artifact {ordinal}", CatalogRecordKind.File)
             {
-                ["id"] = $"file:{mediaName}/{ArtifactFolderName}/{ordinal}",
-                ["name"] = $"Artifact {ordinal}",
-                ["parentId"] = artifactFolderId,
-                ["type"] = "file",
-                ["size"] = 0L,
-                ["childrenCount"] = 0L,
-                ["properties"] = CreateArtifactProperties(entry)
+                ParentId = artifactFolderId,
+                Size = 0L,
+                ChildrenCount = 0L,
+                Properties = CreateArtifactProperties(entry)
             });
         }
 
