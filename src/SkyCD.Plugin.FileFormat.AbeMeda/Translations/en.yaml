@@ -1,0 +1,35 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        abe_meda:
+          exceptions:
+            abe_meda_empty_report_exception: "The XML export contains no catalog entries."
+            abe_meda_unsupported_schema_exception: "The XML export uses an unsupported format."
+            abe_meda_xml_depth_limit_exception: "The XML export exceeds the supported nesting depth."
+            abe_meda_xml_item_limit_exception: "The XML export contains too many entries."
+            abe_meda_xml_parse_exception: "The XML export could not be read."
+          native:
+            exceptions:
+              abe_meda_native_entry_count_limit_exception: "The native catalog contains too many entries."
+              abe_meda_native_entry_table_overlaps_section_exception: "Sections overlap in the native catalog."
+              abe_meda_native_invalid_block_size_exception: "The native catalog header is invalid."
+              abe_meda_native_invalid_file_signature_exception: "The selected file does not have the abeMeda catalog signature."
+              abe_meda_native_invalid_header_sentinel_exception: "The native catalog header is invalid."
+              abe_meda_native_read_past_file_end_exception: "The native catalog ends before all expected data could be read."
+              abe_meda_native_section_overlaps_header_exception: "Sections overlap in the native catalog."
+              abe_meda_native_section_past_file_end_exception: "The native catalog ends before all expected data could be read."
+              abe_meda_native_short_header_exception: "The native catalog header is incomplete."
+              abe_meda_native_unexpected_end_of_file_exception: "The native catalog ends before all expected data could be read."
+              abe_meda_native_unsupported_entry_stride_exception: "The native catalog layout is unsupported."
+              abe_meda_native_unsupported_generation_exception: "This version of the native catalog is unsupported."
+              abe_meda_native_unsupported_header_size_exception: "The native catalog layout is unsupported."
+              abe_meda_native_unsupported_stream_exception: "The native catalog needs a source that supports seeking."
+              abe_meda_native_unsupported_version_exception: "This version of the native catalog is unsupported."
+          text:
+            exceptions:
+              neo_finder_text_corrupt_header_exception: "The text export header is invalid."
+              neo_finder_text_duplicate_header_exception: "The text export contains a duplicate column header."
+              neo_finder_text_empty_export_exception: "The text export contains no catalog entries."
+              neo_finder_text_missing_name_header_exception: "The text export has no name column."
+              neo_finder_text_unsupported_encoding_exception: "The text export uses an unsupported character encoding."

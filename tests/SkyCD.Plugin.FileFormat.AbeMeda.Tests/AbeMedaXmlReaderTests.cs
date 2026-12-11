@@ -27,7 +27,7 @@ public sealed class AbeMedaXmlReaderTests
         var xml = $"<NeoFinder><FindResults>{rows}{(hasVolume ? volume : "")}</FindResults></NeoFinder>";
         using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
 
-        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(), source, "flat.xml");
+        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationRegistry()), source, "flat.xml");
         Assert.Equal("Flat", document.Summary.ImportMode);
         Assert.Equal(1, document.Summary.Volumes);
         Assert.Equal(1, document.Summary.Folders);
@@ -54,7 +54,7 @@ public sealed class AbeMedaXmlReaderTests
     public async Task ReadAsync_NestedFixture_PreservesDistinctPathsAndUnicodeMetadata()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "AbeMeda", "nested-two-volumes.xml");
-        var report = await AbeMedaReaderFixture.ReadAsync<AbeMedaImportSummary>(new AbeMedaPlugin(), path);
+        var report = await AbeMedaReaderFixture.ReadAsync<AbeMedaImportSummary>(new AbeMedaPlugin(new RecordingTranslationRegistry()), path);
 
         Assert.Equal(2, report.Summary.Volumes);
         Assert.Equal("6.2", report.Summary.SchemaVersion);
