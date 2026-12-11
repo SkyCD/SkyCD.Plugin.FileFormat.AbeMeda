@@ -346,6 +346,14 @@ public static class NeoFinderTextHierarchyBuilder
             var numberPart = unitMatch.Groups[1].Value.Trim().Replace(" ", string.Empty);
             var unit = unitMatch.Groups[2].Value.Trim().ToUpperInvariant();
 
+            // The Windows report uses grouped whole bytes, e.g. "9,307 bytes".
+            if (unit is "B" or "BYTE" or "BYTES" &&
+                Regex.IsMatch(numberPart, @"^[0-9]{1,3}(,[0-9]{3})+$") &&
+                long.TryParse(numberPart, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var bytes))
+            {
+                return bytes;
+            }
+
             // European comma decimal separator e.g. "12,5 MB"
             if (numberPart.Contains(',') && !numberPart.Contains('.'))
             {

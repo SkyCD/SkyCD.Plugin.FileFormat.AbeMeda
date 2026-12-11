@@ -17,7 +17,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Native;
 /// Read-only file format capability for native abeMeda/NeoFinder catalogs.
 /// The classic <c>.cdw</c> container is parsed at the verified header/record
 /// layer; the extended <c>.abeMeda7</c>/<c>.neofinder7</c> generation is
-/// recognized but gated until genuine fixtures verify its layout.
+/// recognized and directs users to the supported exports.
 /// </summary>
 public sealed class AbeMedaNativePlugin : IFileReader, IContentAwareFileFormatCapability
 {

@@ -9,6 +9,6 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Exceptions;
 public sealed class AbeMedaNativeUnsupportedGenerationException(string generation)
     : InvalidOperationException(
         $"Native abeMeda/NeoFinder {generation} catalogs are recognized but not yet importable. " +
-        "Item parsing stays disabled until verified fixtures confirm the extended layout.")
+        "In abeMeda or NeoFinder, export the catalog as XML, CSV or tab-separated text and import that export into SkyCD.")
 {
 }

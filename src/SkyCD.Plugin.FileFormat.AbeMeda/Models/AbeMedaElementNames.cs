@@ -11,9 +11,11 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Models;
 /// </summary>
 public static class AbeMedaElementNames
 {
+    internal const string ExportRoot = "abeMedaExport";
+
     private static readonly HashSet<string> Roots = new(StringComparer.OrdinalIgnoreCase)
     {
-        "AbeMeda", "NeoFinder", "CDFinder", "CDWinder"
+        ExportRoot, "AbeMeda", "NeoFinder", "CDFinder", "CDWinder"
     };
 
     private static readonly HashSet<string> Volumes = new(StringComparer.OrdinalIgnoreCase)
@@ -71,6 +73,9 @@ public static class AbeMedaElementNames
     {
         "Thumbnail", "Preview", "CoverArt", "Cover", "Icon", "Picture"
     };
+
+    internal static bool IsWindowsExport(string? localName) =>
+        string.Equals(localName, ExportRoot, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsFamilyRoot(string localName) => Roots.Contains(localName);
 
