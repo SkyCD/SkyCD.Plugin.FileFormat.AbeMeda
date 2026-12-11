@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 
@@ -74,7 +75,7 @@ public static class NeoFinderTextHierarchyBuilder
         var skippedRecordsCount = 0;
         var importedRecordsCount = 0;
 
-        var nodesById = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal);
+        var nodesById = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         var synthesizedFolderPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mediaRoots = new HashSet<string>(StringComparer.Ordinal);
 
@@ -155,7 +156,7 @@ public static class NeoFinderTextHierarchyBuilder
         List<string> row,
         Dictionary<NeoFinderTextColumn, int> columnMap,
         string? fileStem,
-        Dictionary<string, Dictionary<string, object?>> nodesById,
+        Dictionary<string, CatalogRecord> nodesById,
         HashSet<string> synthesizedFolderPaths,
         HashSet<string> mediaRoots)
     {
@@ -202,14 +203,10 @@ public static class NeoFinderTextHierarchyBuilder
         var mediaId = $"media:{mediaName}";
         if (mediaRoots.Add(mediaId))
         {
-            nodesById[mediaId] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            nodesById[mediaId] = new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
             {
-                ["nodeId"] = mediaId,
-                ["parentId"] = null,
-                ["kind"] = "media",
-                ["name"] = mediaName,
-                ["sizeBytes"] = "0",
-                ["properties"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                Size = 0,
+                Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["NeoFinderSource"] = "text-export",
                 }
@@ -225,14 +222,11 @@ public static class NeoFinderTextHierarchyBuilder
             if (!nodesById.ContainsKey(folderId))
             {
                 synthesizedFolderPaths.Add(currentPath);
-                nodesById[folderId] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                nodesById[folderId] = new CatalogRecord(folderId, folder, CatalogRecordKind.Folder)
                 {
-                    ["nodeId"] = folderId,
-                    ["parentId"] = currentParentId,
-                    ["kind"] = "folder",
-                    ["name"] = folder,
-                    ["sizeBytes"] = "0",
-                    ["properties"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                    ParentId = currentParentId,
+                    Size = 0,
+                    Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 };
             }
 
@@ -256,6 +250,7 @@ public static class NeoFinderTextHierarchyBuilder
         if (!string.IsNullOrWhiteSpace(label)) properties["Label"] = label.Trim();
 
         var kind = isExplicitFolder ? "folder" : "file";
+        var recordKind = isExplicitFolder ? CatalogRecordKind.Folder : CatalogRecordKind.File;
         if (isExplicitFolder)
         {
             synthesizedFolderPaths.Remove($"{currentPath}/{leafName}");
@@ -267,14 +262,12 @@ public static class NeoFinderTextHierarchyBuilder
             nodeId = $"{nodeId}#{nodesById.Count}";
         }
 
-        nodesById[nodeId] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        nodesById[nodeId] = new CatalogRecord(nodeId, leafName, recordKind)
         {
-            ["nodeId"] = nodeId,
-            ["parentId"] = currentParentId,
-            ["kind"] = kind,
-            ["name"] = leafName,
-            ["sizeBytes"] = ParseSize(sizeText).ToString(CultureInfo.InvariantCulture),
-            ["properties"] = properties
+            ParentId = currentParentId,
+            Size = ParseSize(sizeText),
+            ChildrenCount = 0,
+            Properties = properties
         };
     }
 
