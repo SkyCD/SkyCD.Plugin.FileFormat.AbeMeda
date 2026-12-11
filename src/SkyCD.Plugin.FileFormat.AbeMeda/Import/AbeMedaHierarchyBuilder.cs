@@ -366,13 +366,21 @@ public static class AbeMedaHierarchyBuilder
     private static string NormalizeDate(string value)
     {
         var trimmed = value.Trim();
-        string[] formats =
+        string[] unzonedFormats =
         [
-            "o", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd",
+            "yyyy-MM-ddTHH:mm:ss.FFFFFFF", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd",
             "MM/dd/yyyy HH:mm:ss", "MM/dd/yyyy", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy HH:mm", "dd.MM.yyyy"
         ];
-        if (DateTimeOffset.TryParseExact(trimmed, formats, CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+        if (DateTime.TryParseExact(trimmed, unzonedFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var unzoned))
+        {
+            // Reports do not include a timezone for these wall-clock values.
+            return unzoned.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
+        }
+
+        string[] offsetFormats = ["o", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK"];
+        if (DateTimeOffset.TryParseExact(trimmed, offsetFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal, out var parsed))
         {
             return parsed.ToString("o", CultureInfo.InvariantCulture);
         }

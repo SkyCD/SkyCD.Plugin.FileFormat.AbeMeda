@@ -27,6 +27,7 @@ public sealed class AbeMedaWindowsExportTests
                     <path>Volume\Media</path>
                     <volume>Volume</volume>
                     <crDate>04.03.2018 04:09</crDate>
+                    <moDate>2018-03-08T04:09:00+02:00</moDate>
                     <image>2.jpg</image>
                     <Video><duration>0:00</duration></Video>
                     <Audio><channels>2</channels></Audio>
@@ -55,7 +56,8 @@ public sealed class AbeMedaWindowsExportTests
         var file = Assert.Single(result.Rows, row => row.Name == "Lietuviška knyga – ábc & text's.txt");
         Assert.Equal(folder.Id, file.ParentId);
         Assert.Equal(9307, file.Size);
-        Assert.Equal("2018-03-04T04:09:00.0000000+00:00", file.Properties["Created"]);
+        Assert.Equal("2018-03-04 04:09:00", file.Properties["Created"]);
+        Assert.Equal("2018-03-08T02:09:00.0000000+00:00", file.Properties["Modified"]);
         Assert.Equal("true", file.Properties["HasThumbnail"]);
         Assert.Equal("2", file.Properties["AbeMeda.channels"]);
         Assert.Contains(result.Rows, row => row.Name == "literal &ndash; text.txt" && row.Size == 0);
