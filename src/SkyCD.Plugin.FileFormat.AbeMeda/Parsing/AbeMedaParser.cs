@@ -49,7 +49,7 @@ public static class AbeMedaParser
         }
         catch (Exception exception) when (exception is XmlException or IOException or NotSupportedException or ArgumentException)
         {
-            throw new AbeMedaMalformedDocumentException(exception.Message, exception);
+            throw new AbeMedaXmlParseException(exception);
         }
     }
 
@@ -75,14 +75,12 @@ public static class AbeMedaParser
                 case XmlNodeType.Element:
                     if (reader.Depth > MaxDepth)
                     {
-                        throw new AbeMedaMalformedDocumentException(
-                            $"abeMeda XML export nesting exceeds the maximum supported depth of {MaxDepth}.");
+                        throw new AbeMedaXmlDepthLimitException(MaxDepth);
                     }
 
                     if (items.Count >= MaxItems)
                     {
-                        throw new AbeMedaMalformedDocumentException(
-                            $"abeMeda XML export exceeds the maximum supported item count of {MaxItems}.");
+                        throw new AbeMedaXmlItemLimitException(MaxItems);
                     }
 
                     if (rootElement is null)
