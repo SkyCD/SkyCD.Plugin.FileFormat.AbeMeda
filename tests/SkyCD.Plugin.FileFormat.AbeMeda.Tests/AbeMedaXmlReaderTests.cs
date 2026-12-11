@@ -32,9 +32,10 @@ public sealed class AbeMedaXmlReaderTests
         Assert.Equal(1, document.Summary.Volumes);
         Assert.Equal(1, document.Summary.Folders);
         Assert.Equal(1, document.Summary.Files);
-        Assert.Equal(3, document.Rows.Count);
+        Assert.Equal(4, document.Rows.Count);
+        Assert.Single(document.Rows, entry => entry.Id == "library" && entry.ParentId is null);
 
-        AssertRow("volume:Vol", CatalogRecordKind.Media, null, 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
+        AssertRow("volume:Vol", CatalogRecordKind.Media, "library", 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
         AssertRow("folder:Vol/A", CatalogRecordKind.Folder, "volume:Vol", 0, hasFolder ? "Folder comment" : null, hasFolder ? "/Vol/A" : null);
         AssertRow("file:Vol/A/x.txt", CatalogRecordKind.File, "folder:Vol/A", 123, "File comment", "/Vol/A/x.txt");
 

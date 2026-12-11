@@ -17,7 +17,9 @@ public sealed class AbeMedaNativeReaderTests
         Assert.Equal("Classic", report.Summary.Generation);
         Assert.Equal(1, report.Summary.HandlerCounts["JPEGGKON"]);
         var media = Assert.Single(report.Rows, row => row.Kind == CatalogRecordKind.Media);
-        var folder = Assert.Single(report.Rows, row => row.Kind == CatalogRecordKind.Folder);
+        var folder = Assert.Single(report.Rows, row => row.Kind == CatalogRecordKind.Folder && row.Id != "library");
+        Assert.Single(report.Rows, row => row.Id == "library" && row.ParentId is null);
+        Assert.Equal("library", media.ParentId);
         Assert.Equal("media:demo", media.Id);
         Assert.Equal(media.Id, folder.ParentId);
         Assert.Equal(3, folder.ChildrenCount);

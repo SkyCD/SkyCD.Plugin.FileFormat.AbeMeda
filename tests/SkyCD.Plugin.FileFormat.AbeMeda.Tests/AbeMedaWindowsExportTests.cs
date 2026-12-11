@@ -50,7 +50,8 @@ public sealed class AbeMedaWindowsExportTests
         Assert.Equal(2, result.Summary.Files);
         Assert.Equal(0, result.Summary.SkippedRows);
         Assert.Equal("Volume", Assert.Single(result.Rows, row => row.Kind == CatalogRecordKind.Media).Name);
-        var folder = Assert.Single(result.Rows, row => row.Kind == CatalogRecordKind.Folder);
+        var folder = Assert.Single(result.Rows, row => row.Kind == CatalogRecordKind.Folder && row.Id != "library");
+        Assert.Single(result.Rows, row => row.Id == "library" && row.ParentId is null);
         Assert.Equal("Media", folder.Name);
         var file = Assert.Single(result.Rows, row => row.Name == "Lietuviška knyga – ábc & text's.txt");
         Assert.Equal(folder.Id, file.ParentId);
@@ -88,6 +89,8 @@ public sealed class AbeMedaWindowsExportTests
         var fileName = $"report{extension}";
         Assert.True(plugin.CanHandleContent(source, fileName));
         var result = await AbeMedaReaderFixture.ReadAsync(plugin, source, fileName);
+        Assert.Single(result.Rows, row => row.Id == "library" && row.ParentId is null);
+        Assert.All(result.Rows.Where(row => row.Kind == CatalogRecordKind.Media), row => Assert.Equal("library", row.ParentId));
         Assert.Equal(delimiter, result.Summary.DetectedDelimiter);
         Assert.Equal(0, result.Summary.SkippedRecordsCount);
         var file = Assert.Single(result.Rows, item => item.Kind == CatalogRecordKind.File);
