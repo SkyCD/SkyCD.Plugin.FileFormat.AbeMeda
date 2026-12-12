@@ -110,6 +110,25 @@ public sealed class NeoFinderTextReaderTests
         var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         Assert.True(document.Summary.IsPartialReport);
         Assert.Contains(document.Summary.SkippedReasons, r => r.StartsWith("Warning:"));
+        Assert.All(document.Rows, row => Assert.Null(row.ParentId));
+        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogRecordKind.Media);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WithoutVolume_UsesPathRootsWithoutFilenameContainer()
+    {
+        const string text = "Name,Where,Comments\nfirst.txt,Docs:first.txt,one\nsecond.txt,Photos:second.txt,two\n";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream, "report.csv");
+
+        var docs = Assert.Single(document.Rows, row => row.Name == "Docs");
+        var photos = Assert.Single(document.Rows, row => row.Name == "Photos");
+        Assert.Null(docs.ParentId);
+        Assert.Null(photos.ParentId);
+        Assert.Contains(document.Rows, row => row.Name == "first.txt" && row.ParentId == docs.Id);
+        Assert.Contains(document.Rows, row => row.Name == "second.txt" && row.ParentId == photos.Id);
+        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogRecordKind.Media);
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public static class NeoFinderTextHierarchyBuilder
         {
             warnings.Add(columnMap.ContainsKey(NeoFinderTextColumn.Volume) || columnMap.ContainsKey(NeoFinderTextColumn.Catalog)
                 ? "Warning: no path column was recognised; entries are imported flat under their media root."
-                : "Warning: no path, volume or catalog column was recognised; entries are imported flat under a generic media root.");
+                : "Warning: no path, volume or catalog column was recognised; entries are imported at the catalog root.");
         }
 
         var unsupportedFields = headerRow
@@ -94,7 +94,7 @@ public static class NeoFinderTextHierarchyBuilder
 
             try
             {
-                ProcessRow(row, columnMap, fileStem, nodesById, synthesizedFolderPaths, mediaRoots);
+                ProcessRow(row, columnMap, nodesById, synthesizedFolderPaths, mediaRoots);
                 importedRecordsCount++;
             }
             catch (Exception ex)
@@ -155,7 +155,6 @@ public static class NeoFinderTextHierarchyBuilder
     private static void ProcessRow(
         List<string> row,
         Dictionary<NeoFinderTextColumn, int> columnMap,
-        string? fileStem,
         Dictionary<string, CatalogRecord> nodesById,
         HashSet<string> synthesizedFolderPaths,
         HashSet<string> mediaRoots)
@@ -176,7 +175,7 @@ public static class NeoFinderTextHierarchyBuilder
             ? volume.Trim()
             : !string.IsNullOrWhiteSpace(catalog)
                 ? catalog.Trim()
-                : !string.IsNullOrWhiteSpace(fileStem) ? fileStem.Trim() : "NeoFinder";
+                  : string.Empty;
         mediaName = Normalize(mediaName);
 
         List<string> folderSegments;
@@ -200,17 +199,21 @@ public static class NeoFinderTextHierarchyBuilder
             leafName = name;
         }
 
-        var mediaId = $"media:{mediaName}";
-        if (mediaRoots.Add(mediaId))
+        string? mediaId = null;
+        if (mediaName.Length > 0)
         {
-            nodesById[mediaId] = new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
+            mediaId = $"media:{mediaName}";
+            if (mediaRoots.Add(mediaId))
             {
-                Size = 0,
-                Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                nodesById[mediaId] = new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
                 {
-                    ["NeoFinderSource"] = "text-export",
-                }
-            };
+                    Size = 0,
+                    Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["NeoFinderSource"] = "text-export",
+                    }
+                };
+            }
         }
 
         var currentParentId = mediaId;
