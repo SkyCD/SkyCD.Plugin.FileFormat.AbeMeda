@@ -8,7 +8,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
 public sealed class AbeMedaNativeReaderTests
 {
     [Fact]
-    public async Task ReadAsync_ClassicFixture_StreamsTheVerifiedArtifactHierarchy()
+    public async Task ReadAsync_ClassicFixture_StreamsUnassociatedArtifactsAtRoot()
     {
         using var source = AbeMedaNativeFixture.CreateCatalog();
         var report = await AbeMedaReaderFixture.ReadAsync(new AbeMedaNativePlugin(), source);
@@ -16,17 +16,13 @@ public sealed class AbeMedaNativeReaderTests
         Assert.Equal(3, report.Summary.ImportedEntryCount);
         Assert.Equal("Classic", report.Summary.Generation);
         Assert.Equal(1, report.Summary.HandlerCounts["JPEGGKON"]);
-        var media = Assert.Single(report.Rows, row => row.Kind == CatalogRecordKind.Media);
-        var folder = Assert.Single(report.Rows, row => row.Kind == CatalogRecordKind.Folder);
-        Assert.Equal("media:demo", media.Id);
-        Assert.Equal(media.Id, folder.ParentId);
-        Assert.Equal(3, folder.ChildrenCount);
+        Assert.Equal(3, report.Rows.Count);
         Assert.All(report.Rows, row =>
         {
-            if (row.Kind == CatalogRecordKind.File)
-            {
-                Assert.Equal(folder.Id, row.ParentId);
-            }
+            Assert.Equal(CatalogRecordKind.File, row.Kind);
+            Assert.Null(row.ParentId);
+            Assert.Equal("true", row.Properties["AbeMedaNativeUnassociated"]);
+            Assert.Equal("native", row.Properties["AbeMedaNativeSource"]);
         });
     }
 }

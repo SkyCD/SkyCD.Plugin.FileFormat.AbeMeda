@@ -9,14 +9,11 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 
 /// <summary>
-/// Builds the import rows for the verified container layer: one media node for
-/// the catalog, plus an explicitly unassociated folder for embedded artifact
-/// records. Item hierarchy and item-level metadata stay undecoded because their
-/// layout has not been verified against genuine fixtures.
+/// Builds root-level records for embedded artifacts in the verified container layer.
+/// Item hierarchy and item-level metadata remain undecoded.
 /// </summary>
 public static class AbeMedaNativeHierarchyBuilder
 {
-    public const string ArtifactFolderName = "Embedded artifacts (unassociated)";
     private const int MaxHandlerBuckets = 256;
     private const int MaxHandlerPropertyLength = 2_000;
     private const int MaxWarningPropertyLength = 2_000;
@@ -30,41 +27,21 @@ public static class AbeMedaNativeHierarchyBuilder
         var handlerCounts = CountHandlers(catalog.Entries, summary);
         var rows = new List<CatalogRecord>();
 
-        var mediaId = $"media:{mediaName}";
-        rows.Add(new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
-        {
-            Size = 0L,
-            ChildrenCount = catalog.Entries.Count > 0 ? 1L : 0L,
-            Properties = CreateMediaProperties(catalog, summary, handlerCounts)
-        });
-
-        if (catalog.Entries.Count == 0)
-        {
-            return new AbeMedaNativeReportDocument(rows, summary);
-        }
-
-        var artifactFolderId = $"folder:{mediaName}/{ArtifactFolderName}";
-        rows.Add(new CatalogRecord(artifactFolderId, ArtifactFolderName, CatalogRecordKind.Folder)
-        {
-            ParentId = mediaId,
-            Size = 0L,
-            ChildrenCount = (long)catalog.Entries.Count,
-            Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["AbeMedaNativeUnassociated"] = "true",
-                ["AbeMedaNativeArtifactCount"] = catalog.Entries.Count.ToString(CultureInfo.InvariantCulture)
-            }
-        });
-
+        var catalogProperties = CreateMediaProperties(catalog, summary, handlerCounts);
         foreach (var entry in catalog.Entries)
         {
             var ordinal = entry.Ordinal.ToString(CultureInfo.InvariantCulture);
-            rows.Add(new CatalogRecord($"file:{mediaName}/{ArtifactFolderName}/{ordinal}", $"Artifact {ordinal}", CatalogRecordKind.File)
+            var properties = CreateArtifactProperties(entry);
+            foreach (var (key, value) in catalogProperties)
             {
-                ParentId = artifactFolderId,
+                properties[key] = value;
+            }
+            rows.Add(new CatalogRecord($"file:{mediaName}/artifact/{ordinal}", $"Artifact {ordinal}", CatalogRecordKind.File)
+            {
+                ParentId = null,
                 Size = 0L,
                 ChildrenCount = 0L,
-                Properties = CreateArtifactProperties(entry)
+                Properties = properties
             });
         }
 
@@ -92,7 +69,7 @@ public static class AbeMedaNativeHierarchyBuilder
         summary.Notes.Add(
             "Item hierarchy, names, annotations, and extracted media metadata are not decoded in this version.");
         summary.Notes.Add(
-            "Embedded artifact records are imported into an unassociated folder; item association is not yet known.");
+            "Embedded artifact records are imported at the catalog root; item association is not yet known.");
         summary.Notes.Add(
             "The integrity field is preserved verbatim and is not verified as a checksum.");
 
