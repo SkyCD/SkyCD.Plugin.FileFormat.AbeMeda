@@ -75,7 +75,7 @@ public static class AbeMedaHierarchyBuilder
 
                 case AbeMedaElementKind.Folder:
                     {
-                        var (volumeKey, parentId) = ResolveAncestry(item, parentInfo, nodesById, nodes, parseResult, summary);
+                        var (volumeKey, parentId) = ResolveAncestry(parentInfo);
                         var relativePath = string.IsNullOrEmpty(parentInfo?.FolderPath)
                             ? name
                             : $"{parentInfo.FolderPath}/{name}";
@@ -95,7 +95,7 @@ public static class AbeMedaHierarchyBuilder
 
                 default:
                     {
-                        var (volumeKey, parentId) = ResolveAncestry(item, parentInfo, nodesById, nodes, parseResult, summary);
+                        var (volumeKey, parentId) = ResolveAncestry(parentInfo);
                         var fileId = !string.IsNullOrEmpty(parentInfo?.FolderPath)
                             ? $"file:{volumeKey}/{parentInfo.FolderPath}/{name}"
                             : $"file:{volumeKey}/{name}";
@@ -147,22 +147,27 @@ public static class AbeMedaHierarchyBuilder
                 continue;
             }
 
-            var volumeKey = parts[0];
-            var volumeId = $"volume:{volumeKey}";
             var isVolume = item.Kind == AbeMedaElementKind.Volume;
-            if (AddOrPromoteNode(volumeId, null, "media", volumeKey, isVolume ? item : null))
+            var explicitVolume = item.ExtraFields.GetValueOrDefault("AbeMeda.volume")?.Trim();
+            var hasVolume = isVolume || !string.IsNullOrWhiteSpace(explicitVolume) ||
+                (!string.IsNullOrWhiteSpace(path) &&
+                 (path.StartsWith('/') || path.StartsWith('\\') ||
+                  (path.Length >= 2 && char.IsLetter(path[0]) && path[1] == ':')));
+            var volumeKey = !string.IsNullOrWhiteSpace(explicitVolume) ? explicitVolume : hasVolume ? parts[0] : string.Empty;
+            string? parentId = null;
+            if (hasVolume)
             {
-                summary.Volumes++;
+                var volumeId = $"volume:{volumeKey}";
+                if (AddOrPromoteNode(volumeId, null, "media", volumeKey, isVolume ? item : null))
+                    summary.Volumes++;
+                if (isVolume)
+                    continue;
+                parentId = volumeId;
             }
 
-            if (isVolume)
-            {
-                continue;
-            }
-
-            var parentId = volumeId;
             var relativeParts = new List<string>();
-            for (var i = 1; i < parts.Length - 1; i++)
+            var startIndex = hasVolume && parts[0].Equals(volumeKey, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            for (var i = startIndex; i < parts.Length - 1; i++)
             {
                 relativeParts.Add(parts[i]);
                 var folderId = $"folder:{volumeKey}/{string.Join("/", relativeParts)}";
@@ -177,7 +182,7 @@ public static class AbeMedaHierarchyBuilder
             var leafName = parts[^1];
             var isFolder = item.Kind == AbeMedaElementKind.Folder;
             var type = isFolder ? "folder" : "file";
-            var leafId = $"{type}:{volumeKey}/{string.Join("/", parts.Skip(1))}";
+            var leafId = $"{type}:{volumeKey}/{string.Join("/", parts.Skip(startIndex))}";
             if (AddOrPromoteNode(leafId, parentId, type, leafName, item))
             {
                 if (isFolder)
@@ -214,32 +219,8 @@ public static class AbeMedaHierarchyBuilder
         }
     }
 
-    private static (string VolumeKey, string? ParentId) ResolveAncestry(
-        AbeMedaItem item,
-        ItemNodeInfo? parentInfo,
-        Dictionary<string, CatalogRecord> nodesById,
-        List<CatalogRecord> nodes,
-        AbeMedaParseResult parseResult,
-        AbeMedaImportSummary summary)
-    {
-        if (parentInfo is not null)
-        {
-            return (parentInfo.VolumeKey, parentInfo.Id);
-        }
-
-        const string volumeKey = "AbeMeda Report";
-        var volumeId = $"volume:{volumeKey}";
-        if (!nodesById.TryGetValue(volumeId, out _))
-        {
-            var mediaNode = CreateEntryNode(volumeId, null, CatalogRecordKind.Media, volumeKey, item, parseResult);
-            nodesById[volumeId] = mediaNode;
-            nodes.Add(mediaNode);
-            summary.Volumes++;
-            summary.Notes.Add("Entries without a volume were attached to a synthesized 'AbeMeda Report' volume.");
-        }
-
-        return (volumeKey, volumeId);
-    }
+    private static (string VolumeKey, string? ParentId) ResolveAncestry(ItemNodeInfo? parentInfo) =>
+        (parentInfo?.VolumeKey ?? string.Empty, parentInfo?.Id);
 
     private static string[] SplitPath(string path, string fallbackName)
     {

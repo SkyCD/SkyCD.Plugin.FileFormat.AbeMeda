@@ -50,6 +50,26 @@ public sealed class AbeMedaXmlReaderTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadAsync_RootEntriesDoNotAcquireAReportVolume(bool nested)
+    {
+        var xml = nested
+            ? "<AbeMeda><Folder Name=\"Library\"><File Name=\"x.txt\"/></Folder><File Name=\"root.txt\"/></AbeMeda>"
+            : "<AbeMeda><FindResults><Folder Name=\"Library\" Path=\"Library\"/><File Name=\"x.txt\" Path=\"Library/x.txt\"/><File Name=\"root.txt\" Path=\"root.txt\"/></FindResults></AbeMeda>";
+        using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationRegistry()), source, "roots.xml");
+        Assert.Equal(3, document.Rows.Count);
+        var folder = Assert.Single(document.Rows, entry => entry.Name == "Library");
+        Assert.Null(folder.ParentId);
+        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Contains(document.Rows, entry => entry.Name == "x.txt" && entry.ParentId == folder.Id);
+        Assert.Contains(document.Rows, entry => entry.Name == "root.txt" && entry.ParentId is null);
+        Assert.DoesNotContain(document.Rows, entry => entry.Kind == CatalogRecordKind.Media);
+        Assert.Equal(0, document.Summary.Volumes);
+    }
+
     [Fact]
     public async Task ReadAsync_NestedFixture_PreservesDistinctPathsAndUnicodeMetadata()
     {
