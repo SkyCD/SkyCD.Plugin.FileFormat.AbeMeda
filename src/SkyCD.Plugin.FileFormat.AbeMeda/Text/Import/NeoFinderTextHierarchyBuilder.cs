@@ -8,6 +8,7 @@ using System.Threading;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
 using SkyCD.SDK.Capabilities.Catalog;
+using Humanizer;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 
@@ -379,10 +380,10 @@ public static class NeoFinderTextHierarchyBuilder
             {
                 var multiplier = unit switch
                 {
-                    "TB" or "T" or "TO" => 1024L * 1024 * 1024 * 1024,
-                    "GB" or "G" or "GO" => 1024L * 1024 * 1024,
-                    "MB" or "M" or "MO" or "MIO" => 1024L * 1024,
-                    "KB" or "K" or "KO" or "KIO" => 1024L,
+                    "TB" or "T" or "TO" => (long)1.Terabytes().Bytes,
+                    "GB" or "G" or "GO" => (long)1.Gigabytes().Bytes,
+                    "MB" or "M" or "MO" or "MIO" => (long)1.Megabytes().Bytes,
+                    "KB" or "K" or "KO" or "KIO" => (long)1.Kilobytes().Bytes,
                     "B" or "BYTE" or "BYTES" or "O" or "OCTET" or "OCTETS" => 1L,
                     _ => 1L
                 };

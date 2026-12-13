@@ -177,6 +177,7 @@ public sealed class NeoFinderTextReaderTests
     [Theory]
     [InlineData("1024", 1024)]
     [InlineData("2.5 MB", 2621440)]
+    [InlineData("1054 GB", 1131723882496L)]
     [InlineData("2,5 MB", 2621440)]
     [InlineData("1 KB", 1024)]
     [InlineData("—", 0)]
