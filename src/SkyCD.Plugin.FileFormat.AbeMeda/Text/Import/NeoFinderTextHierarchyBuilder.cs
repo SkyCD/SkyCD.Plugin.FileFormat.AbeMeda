@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using SkyCD.Text.Formatting;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -332,68 +333,44 @@ public static class NeoFinderTextHierarchyBuilder
     /// </remarks>
     public static long ParseSize(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
+        var trimmed = raw?.Trim() ?? string.Empty;
+        var match = Regex.Match(trimmed, @"^(?<number>[0-9.,\s]+)\s*(?<unit>[a-zA-Zµ]+)$");
+        if (!match.Success)
         {
-            return 0L;
+            return ParseSizeOrDecoratedByteCount(trimmed);
         }
 
-        var trimmed = raw.Trim();
-        if (trimmed is "—" or "-" or "--")
+        var number = match.Groups["number"].Value.Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
+        var unit = match.Groups["unit"].Value.ToUpperInvariant();
+        if (unit is ("B" or "BYTE" or "BYTES") &&
+            Regex.IsMatch(number, @"^[0-9]{1,3}(,[0-9]{3})+$") &&
+            long.TryParse(number, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var bytes))
         {
-            return 0L;
+            return bytes;
         }
 
-        var unitMatch = Regex.Match(trimmed, @"^([0-9.,\s]+)\s*([a-zA-Zµ]+)$");
-        if (unitMatch.Success)
+        var suffix = unit switch
         {
-            var numberPart = unitMatch.Groups[1].Value.Trim().Replace(" ", string.Empty);
-            var unit = unitMatch.Groups[2].Value.Trim().ToUpperInvariant();
+            "KO" or "KIO" => "KB",
+            "MO" or "MIO" => "MB",
+            "GO" => "GB",
+            "TO" => "TB",
+            _ when match.Groups["unit"].Value.Contains('µ') => "B",
+            _ => unit
+        };
+        return ParseSizeOrDecoratedByteCount($"{number} {suffix}");
+    }
 
-            // The Windows report uses grouped whole bytes, e.g. "9,307 bytes".
-            if (unit is "B" or "BYTE" or "BYTES" &&
-                Regex.IsMatch(numberPart, @"^[0-9]{1,3}(,[0-9]{3})+$") &&
-                long.TryParse(numberPart, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var bytes))
-            {
-                return bytes;
-            }
-
-            // European comma decimal separator e.g. "12,5 MB"
-            if (numberPart.Contains(',') && !numberPart.Contains('.'))
-            {
-                numberPart = numberPart.Replace(',', '.');
-            }
-            else if (numberPart.Contains(',') && numberPart.Contains('.'))
-            {
-                // Grouping separators e.g. "1,048.5" or "1.048,5"
-                if (numberPart.LastIndexOf('.') > numberPart.LastIndexOf(','))
-                {
-                    numberPart = numberPart.Replace(",", string.Empty);
-                }
-                else
-                {
-                    numberPart = numberPart.Replace(".", string.Empty).Replace(',', '.');
-                }
-            }
-
-            if (double.TryParse(numberPart, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedValue))
-            {
-                var multiplier = unit switch
-                {
-                    "TB" or "T" or "TO" => 1024L * 1024 * 1024 * 1024,
-                    "GB" or "G" or "GO" => 1024L * 1024 * 1024,
-                    "MB" or "M" or "MO" or "MIO" => 1024L * 1024,
-                    "KB" or "K" or "KO" or "KIO" => 1024L,
-                    "B" or "BYTE" or "BYTES" or "O" or "OCTET" or "OCTETS" => 1L,
-                    _ => 1L
-                };
-
-                return (long)Math.Round(parsedValue * multiplier);
-            }
+    private static long ParseSizeOrDecoratedByteCount(string text)
+    {
+        if (ByteSizeParser.TryParseLocalizedBytes(text, out var bytes, clampOverflow: true,
+                unknownUnitAsBytes: true, allowIecUnits: false))
+        {
+            return bytes;
         }
 
-        // Clean integer formats: remove spaces, dots or commas used as thousand separators
-        var digitsOnly = Regex.Replace(trimmed, @"[^\d]", string.Empty);
-        return long.TryParse(digitsOnly, NumberStyles.Integer, CultureInfo.InvariantCulture, out var size) ? size : 0L;
+        var digits = Regex.Replace(text, @"[^\d]", string.Empty);
+        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out bytes) ? bytes : 0;
     }
 
     private static readonly CultureInfo[] SlashFirstCultures =
