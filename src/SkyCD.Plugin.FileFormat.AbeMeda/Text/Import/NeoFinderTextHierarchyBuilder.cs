@@ -376,19 +376,18 @@ public static class NeoFinderTextHierarchyBuilder
                 }
             }
 
-            if (double.TryParse(numberPart, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedValue))
+            var suffix = unit switch
             {
-                var multiplier = unit switch
-                {
-                    "TB" or "T" or "TO" => (long)1.Terabytes().Bytes,
-                    "GB" or "G" or "GO" => (long)1.Gigabytes().Bytes,
-                    "MB" or "M" or "MO" or "MIO" => (long)1.Megabytes().Bytes,
-                    "KB" or "K" or "KO" or "KIO" => (long)1.Kilobytes().Bytes,
-                    "B" or "BYTE" or "BYTES" or "O" or "OCTET" or "OCTETS" => 1L,
-                    _ => 1L
-                };
+                "TB" or "T" or "TO" => "TB",
+                "GB" or "G" or "GO" => "GB",
+                "MB" or "M" or "MO" or "MIO" => "MB",
+                "KB" or "K" or "KO" or "KIO" => "KB",
+                _ => "B"
+            };
 
-                return (long)Math.Round(parsedValue * multiplier);
+            if (ByteSize.TryParse($"{numberPart} {suffix}", CultureInfo.InvariantCulture, out var sizeWithUnit))
+            {
+                return (long)Math.Round(sizeWithUnit.Bytes);
             }
         }
 
