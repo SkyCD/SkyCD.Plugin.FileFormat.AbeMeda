@@ -29,7 +29,7 @@ public sealed class AbeMedaDonatedFixtureTests : IClassFixture<AbeMedaDonatedFix
         var xmlFile = fixture.GetPath("skycd-export", "skycd-export.xml");
         var csvFile = fixture.GetPath("skycd-export.csv");
         var textFile = fixture.GetPath("skycd-text.txt");
-        var xmlReader = new AbeMedaPlugin(new RecordingTranslationRegistry());
+        var xmlReader = new AbeMedaPlugin(new RecordingTranslationService());
         var textReader = new NeoFinderTextPlugin();
         using var xmlStream = File.OpenRead(xmlFile);
         using var csvStream = File.OpenRead(csvFile);

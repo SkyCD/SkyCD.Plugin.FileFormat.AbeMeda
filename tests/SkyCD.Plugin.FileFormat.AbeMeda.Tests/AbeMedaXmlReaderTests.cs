@@ -27,7 +27,7 @@ public sealed class AbeMedaXmlReaderTests
         var xml = $"<NeoFinder><FindResults>{rows}{(hasVolume ? volume : "")}</FindResults></NeoFinder>";
         using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
 
-        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationRegistry()), source, "flat.xml");
+        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationService()), source, "flat.xml");
         Assert.Equal("Flat", document.Summary.ImportMode);
         Assert.Equal(1, document.Summary.Volumes);
         Assert.Equal(1, document.Summary.Folders);
@@ -59,7 +59,7 @@ public sealed class AbeMedaXmlReaderTests
             ? "<AbeMeda><Folder Name=\"Library\"><File Name=\"x.txt\"/></Folder><File Name=\"root.txt\"/></AbeMeda>"
             : "<AbeMeda><FindResults><Folder Name=\"Library\" Path=\"Library\"/><File Name=\"x.txt\" Path=\"Library/x.txt\"/><File Name=\"root.txt\" Path=\"root.txt\"/></FindResults></AbeMeda>";
         using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationRegistry()), source, "roots.xml");
+        var document = await AbeMedaReaderFixture.ReadAsync(new AbeMedaPlugin(new RecordingTranslationService()), source, "roots.xml");
         Assert.Equal(3, document.Rows.Count);
         var folder = Assert.Single(document.Rows, entry => entry.Name == "Library");
         Assert.Null(folder.ParentId);
@@ -74,7 +74,7 @@ public sealed class AbeMedaXmlReaderTests
     public async Task ReadAsync_NestedFixture_PreservesDistinctPathsAndUnicodeMetadata()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "AbeMeda", "nested-two-volumes.xml");
-        var report = await AbeMedaReaderFixture.ReadAsync<AbeMedaImportSummary>(new AbeMedaPlugin(new RecordingTranslationRegistry()), path);
+        var report = await AbeMedaReaderFixture.ReadAsync<AbeMedaImportSummary>(new AbeMedaPlugin(new RecordingTranslationService()), path);
 
         Assert.Equal(2, report.Summary.Volumes);
         Assert.Equal("6.2", report.Summary.SchemaVersion);
