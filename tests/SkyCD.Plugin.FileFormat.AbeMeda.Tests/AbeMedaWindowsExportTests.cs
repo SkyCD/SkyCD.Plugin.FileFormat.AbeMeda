@@ -43,7 +43,7 @@ public sealed class AbeMedaWindowsExportTests
             </abeMedaExport>
             """;
         using var source = Utf16Stream(xml);
-        var plugin = new AbeMedaPlugin(new RecordingTranslationRegistry());
+        var plugin = new AbeMedaPlugin(new RecordingTranslationService());
         Assert.True(plugin.CanHandleContent(source, "report.xml"));
         var result = await AbeMedaReaderFixture.ReadAsync(plugin, source);
 

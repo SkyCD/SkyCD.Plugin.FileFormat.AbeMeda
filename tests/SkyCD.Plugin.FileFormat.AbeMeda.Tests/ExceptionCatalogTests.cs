@@ -12,7 +12,7 @@ public sealed class ExceptionCatalogTests
     public void RegistersAllTypedImportErrors(string culture)
     {
         Assert.Single(typeof(AbeMedaPlugin).GetConstructors());
-        var registry = new RecordingTranslationRegistry();
+        var registry = new RecordingTranslationService();
         _ = new AbeMedaPlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
