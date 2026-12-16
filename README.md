@@ -106,5 +106,3 @@ Not supported:
   from abeMeda 7.8.7
   ([fixture donation](https://github.com/SkyCD/SkyCD/issues/2803#issuecomment-7619270350)),
   covering 4,709 files, so running the tests needs no abeMeda installation.
-
-Licensed under [MIT](LICENSE). Bundled dependencies keep their own licenses.
