@@ -20,7 +20,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.1]" />
+        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.4]" />
         <ProjectReference Include="../../src/SkyCD.Plugin.FileFormat.AbeMeda/SkyCD.Plugin.FileFormat.AbeMeda.csproj" />
     </ItemGroup>
 </Project>
