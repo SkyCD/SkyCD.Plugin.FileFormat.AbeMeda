@@ -89,6 +89,12 @@ Not supported:
   it cannot detect, is rejected with an error message. Individual unreadable rows in an otherwise
   valid report are skipped and listed in the import summary.
 
+## License
+
+[MIT](LICENSE). Bundled dependencies retain their own licenses:
+
+- [CsvHelper](third-party-licenses/CsvHelper) (MS-PL OR Apache-2.0)
+
 ## Contributing
 
 - Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda/issues).
