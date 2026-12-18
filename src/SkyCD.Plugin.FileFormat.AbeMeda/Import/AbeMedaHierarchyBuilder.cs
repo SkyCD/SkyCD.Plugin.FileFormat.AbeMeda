@@ -267,7 +267,7 @@ public static class AbeMedaHierarchyBuilder
             ParentId = parentId,
             Size = item is null ? 0L : ReadSize(item),
             ChildrenCount = 0L,
-            Properties = CreateEntryProperties(item, parseResult)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(CreateEntryProperties(item, parseResult))
         };
     }
 
