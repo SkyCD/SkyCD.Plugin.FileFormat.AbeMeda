@@ -209,7 +209,7 @@ public static class NeoFinderTextHierarchyBuilder
                 nodesById[mediaId] = new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
                 {
                     Size = 0,
-                    Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
                     {
                         ["NeoFinderSource"] = "text-export",
                     }
@@ -230,7 +230,7 @@ public static class NeoFinderTextHierarchyBuilder
                 {
                     ParentId = currentParentId,
                     Size = 0,
-                    Properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
                 };
             }
 
@@ -271,7 +271,7 @@ public static class NeoFinderTextHierarchyBuilder
             ParentId = currentParentId,
             Size = ParseSize(sizeText),
             ChildrenCount = 0,
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 

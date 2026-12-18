@@ -41,7 +41,7 @@ public static class AbeMedaNativeHierarchyBuilder
                 ParentId = null,
                 Size = 0L,
                 ChildrenCount = 0L,
-                Properties = properties
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
             });
         }
 
