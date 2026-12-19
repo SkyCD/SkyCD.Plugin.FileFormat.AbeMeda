@@ -13,12 +13,12 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>abeMeda Catalog</AssemblyTitle>
+        <AssemblyTitle>abeMeda Fileformats (readonly)</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
         <Version>0.1.7</Version>
         <PackageId>SkyCD.Plugin.FileFormat.AbeMeda</PackageId>
-        <Description>Import native abeMeda catalogs, XML catalogs, and compatible NeoFinder text exports.</Description>
+        <Description>Open native abeMeda catalogs, XML catalogs, and compatible NeoFinder text exports in read-only mode.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda</PackageProjectUrl>

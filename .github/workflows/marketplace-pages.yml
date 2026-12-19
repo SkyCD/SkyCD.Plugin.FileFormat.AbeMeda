@@ -24,6 +24,6 @@ jobs:
     uses: SkyCD/marketplace-feed-action/.github/workflows/publish.yml@main
     with:
       publish: true
-      display-name: 'abeMeda'
+      display-name: 'abeMeda Fileformats (readonly)'
       min-host-version: '3.0.0'
       min-host-version-since: '0.1.7'
