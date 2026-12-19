@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native;
 using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
@@ -19,7 +20,7 @@ public sealed class AbeMedaNativeReaderTests
         Assert.Equal(3, report.Rows.Count);
         Assert.All(report.Rows, row =>
         {
-            Assert.Equal(CatalogRecordKind.File, row.Kind);
+            Assert.Equal(CatalogItemKind.File, row.Kind);
             Assert.Null(row.ParentId);
             Assert.Equal("true", row.Properties["AbeMedaNativeUnassociated"]);
             Assert.Equal("native", row.Properties["AbeMedaNativeSource"]);

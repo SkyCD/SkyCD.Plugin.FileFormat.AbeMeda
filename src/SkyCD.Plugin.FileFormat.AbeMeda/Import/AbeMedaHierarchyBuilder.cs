@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -38,8 +39,8 @@ public static class AbeMedaHierarchyBuilder
     private static AbeMedaReportDocument ComposeNested(AbeMedaParseResult parseResult)
     {
         var summary = CreateSummary(parseResult, NestedImportMode);
-        var nodes = new List<CatalogRecord>();
-        var nodesById = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
+        var nodes = new List<CatalogItem>();
+        var nodesById = new Dictionary<string, CatalogItem>(StringComparer.Ordinal);
         var nodeInfo = new Dictionary<int, ItemNodeInfo>();
 
         for (var index = 0; index < parseResult.Items.Count; index++)
@@ -63,7 +64,7 @@ public static class AbeMedaHierarchyBuilder
                         var volumeId = $"volume:{volumeName}";
                         if (!nodesById.TryGetValue(volumeId, out _))
                         {
-                            var mediaNode = CreateEntryNode(volumeId, parentInfo?.Id, CatalogRecordKind.Media, volumeName, item, parseResult);
+                            var mediaNode = CreateEntryNode(volumeId, parentInfo?.Id, CatalogItemKind.Media, volumeName, item, parseResult);
                             nodesById[volumeId] = mediaNode;
                             nodes.Add(mediaNode);
                             summary.Volumes++;
@@ -83,7 +84,7 @@ public static class AbeMedaHierarchyBuilder
 
                         if (!nodesById.ContainsKey(folderId))
                         {
-                            var folderNode = CreateEntryNode(folderId, parentId, CatalogRecordKind.Folder, name, item, parseResult);
+                            var folderNode = CreateEntryNode(folderId, parentId, CatalogItemKind.Folder, name, item, parseResult);
                             nodesById[folderId] = folderNode;
                             nodes.Add(folderNode);
                         }
@@ -102,7 +103,7 @@ public static class AbeMedaHierarchyBuilder
 
                         if (!nodesById.ContainsKey(fileId))
                         {
-                            var fileNode = CreateEntryNode(fileId, parentId, CatalogRecordKind.File, name, item, parseResult);
+                            var fileNode = CreateEntryNode(fileId, parentId, CatalogItemKind.File, name, item, parseResult);
                             nodesById[fileId] = fileNode;
                             nodes.Add(fileNode);
                         }
@@ -122,7 +123,7 @@ public static class AbeMedaHierarchyBuilder
     private static AbeMedaReportDocument ComposeFlat(AbeMedaParseResult parseResult)
     {
         var summary = CreateSummary(parseResult, FlatImportMode);
-        var nodes = new List<CatalogRecord>();
+        var nodes = new List<CatalogItem>();
         var nodeIndices = new Dictionary<string, (int Index, bool IsExplicit)>(StringComparer.Ordinal);
 
         var isWindowsExport = AbeMedaElementNames.IsWindowsExport(parseResult.RootElement);
@@ -205,14 +206,14 @@ public static class AbeMedaHierarchyBuilder
             if (!nodeIndices.TryGetValue(id, out var existing))
             {
                 nodeIndices[id] = (nodes.Count, item is not null);
-                nodes.Add(CreateEntryNode(id, parentId, Enum.Parse<CatalogRecordKind>(type, ignoreCase: true), name, item, parseResult));
+                nodes.Add(CreateEntryNode(id, parentId, Enum.Parse<CatalogItemKind>(type, ignoreCase: true), name, item, parseResult));
                 return true;
             }
 
             if (!existing.IsExplicit && item is not null)
             {
                 nodeIndices[id] = (existing.Index, true);
-                nodes[existing.Index] = CreateEntryNode(id, parentId, Enum.Parse<CatalogRecordKind>(type, ignoreCase: true), name, item, parseResult);
+                nodes[existing.Index] = CreateEntryNode(id, parentId, Enum.Parse<CatalogItemKind>(type, ignoreCase: true), name, item, parseResult);
             }
 
             return false;
@@ -254,15 +255,15 @@ public static class AbeMedaHierarchyBuilder
         return fallback;
     }
 
-    private static CatalogRecord CreateEntryNode(
+    private static CatalogItem CreateEntryNode(
         string id,
         string? parentId,
-        CatalogRecordKind kind,
+        CatalogItemKind kind,
         string name,
         AbeMedaItem? item,
         AbeMedaParseResult parseResult)
     {
-        return new CatalogRecord(id, name, kind)
+        return new CatalogItem(id, name, kind)
         {
             ParentId = parentId,
             Size = item is null ? 0L : ReadSize(item),

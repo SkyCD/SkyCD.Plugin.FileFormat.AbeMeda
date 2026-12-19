@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -34,11 +35,11 @@ public sealed class AbeMedaXmlReaderTests
         Assert.Equal(1, document.Summary.Files);
         Assert.Equal(3, document.Rows.Count);
 
-        AssertRow("volume:Vol", CatalogRecordKind.Media, null, 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
-        AssertRow("folder:Vol/A", CatalogRecordKind.Folder, "volume:Vol", 0, hasFolder ? "Folder comment" : null, hasFolder ? "/Vol/A" : null);
-        AssertRow("file:Vol/A/x.txt", CatalogRecordKind.File, "folder:Vol/A", 123, "File comment", "/Vol/A/x.txt");
+        AssertRow("volume:Vol", CatalogItemKind.Media, null, 0, hasVolume ? "Volume comment" : null, hasVolume ? "/Vol" : null);
+        AssertRow("folder:Vol/A", CatalogItemKind.Folder, "volume:Vol", 0, hasFolder ? "Folder comment" : null, hasFolder ? "/Vol/A" : null);
+        AssertRow("file:Vol/A/x.txt", CatalogItemKind.File, "folder:Vol/A", 123, "File comment", "/Vol/A/x.txt");
 
-        void AssertRow(string id, CatalogRecordKind kind, string? parentId, long size, string? comment, string? path)
+        void AssertRow(string id, CatalogItemKind kind, string? parentId, long size, string? comment, string? path)
         {
             var row = Assert.Single(document.Rows, entry => Equals(entry.Id, id));
             Assert.Equal(kind, row.Kind);
@@ -63,10 +64,10 @@ public sealed class AbeMedaXmlReaderTests
         Assert.Equal(3, document.Rows.Count);
         var folder = Assert.Single(document.Rows, entry => entry.Name == "Library");
         Assert.Null(folder.ParentId);
-        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Equal(CatalogItemKind.Folder, folder.Kind);
         Assert.Contains(document.Rows, entry => entry.Name == "x.txt" && entry.ParentId == folder.Id);
         Assert.Contains(document.Rows, entry => entry.Name == "root.txt" && entry.ParentId is null);
-        Assert.DoesNotContain(document.Rows, entry => entry.Kind == CatalogRecordKind.Media);
+        Assert.DoesNotContain(document.Rows, entry => entry.Kind == CatalogItemKind.Media);
         Assert.Equal(0, document.Summary.Volumes);
     }
 

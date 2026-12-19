@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -76,7 +77,7 @@ public static class NeoFinderTextHierarchyBuilder
         var skippedRecordsCount = 0;
         var importedRecordsCount = 0;
 
-        var nodesById = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
+        var nodesById = new Dictionary<string, CatalogItem>(StringComparer.Ordinal);
         var synthesizedFolderPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mediaRoots = new HashSet<string>(StringComparer.Ordinal);
 
@@ -156,7 +157,7 @@ public static class NeoFinderTextHierarchyBuilder
     private static void ProcessRow(
         List<string> row,
         Dictionary<NeoFinderTextColumn, int> columnMap,
-        Dictionary<string, CatalogRecord> nodesById,
+        Dictionary<string, CatalogItem> nodesById,
         HashSet<string> synthesizedFolderPaths,
         HashSet<string> mediaRoots)
     {
@@ -206,7 +207,7 @@ public static class NeoFinderTextHierarchyBuilder
             mediaId = $"media:{mediaName}";
             if (mediaRoots.Add(mediaId))
             {
-                nodesById[mediaId] = new CatalogRecord(mediaId, mediaName, CatalogRecordKind.Media)
+                nodesById[mediaId] = new CatalogItem(mediaId, mediaName, CatalogItemKind.Media)
                 {
                     Size = 0,
                     Properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
@@ -226,7 +227,7 @@ public static class NeoFinderTextHierarchyBuilder
             if (!nodesById.ContainsKey(folderId))
             {
                 synthesizedFolderPaths.Add(currentPath);
-                nodesById[folderId] = new CatalogRecord(folderId, folder, CatalogRecordKind.Folder)
+                nodesById[folderId] = new CatalogItem(folderId, folder, CatalogItemKind.Folder)
                 {
                     ParentId = currentParentId,
                     Size = 0,
@@ -254,7 +255,7 @@ public static class NeoFinderTextHierarchyBuilder
         if (!string.IsNullOrWhiteSpace(label)) properties["Label"] = label.Trim();
 
         var kind = isExplicitFolder ? "folder" : "file";
-        var recordKind = isExplicitFolder ? CatalogRecordKind.Folder : CatalogRecordKind.File;
+        var recordKind = isExplicitFolder ? CatalogItemKind.Folder : CatalogItemKind.File;
         if (isExplicitFolder)
         {
             synthesizedFolderPaths.Remove($"{currentPath}/{leafName}");
@@ -266,7 +267,7 @@ public static class NeoFinderTextHierarchyBuilder
             nodeId = $"{nodeId}#{nodesById.Count}";
         }
 
-        nodesById[nodeId] = new CatalogRecord(nodeId, leafName, recordKind)
+        nodesById[nodeId] = new CatalogItem(nodeId, leafName, recordKind)
         {
             ParentId = currentParentId,
             Size = ParseSize(sizeText),
