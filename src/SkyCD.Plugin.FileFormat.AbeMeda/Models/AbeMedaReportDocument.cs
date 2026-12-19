@@ -1,4 +1,5 @@
 using System.Collections;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Catalog;
 
@@ -9,18 +10,18 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Models;
 /// consumed by the normal catalog loader, plus the import execution summary.
 /// </summary>
 public sealed class AbeMedaReportDocument(
-    IReadOnlyList<CatalogRecord> rows,
-    AbeMedaImportSummary summary) : IReadOnlyList<CatalogRecord>
+    IReadOnlyList<CatalogItem> rows,
+    AbeMedaImportSummary summary) : IReadOnlyList<CatalogItem>
 {
     public AbeMedaImportSummary Summary { get; } = summary;
 
-    public IReadOnlyList<CatalogRecord> Rows { get; } = rows;
+    public IReadOnlyList<CatalogItem> Rows { get; } = rows;
 
     public int Count => Rows.Count;
 
-    public CatalogRecord this[int index] => Rows[index];
+    public CatalogItem this[int index] => Rows[index];
 
-    public IEnumerator<CatalogRecord> GetEnumerator() => Rows.GetEnumerator();
+    public IEnumerator<CatalogItem> GetEnumerator() => Rows.GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => Rows.GetEnumerator();
 }

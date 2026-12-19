@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -25,7 +26,7 @@ public static class AbeMedaNativeHierarchyBuilder
         var mediaName = string.IsNullOrWhiteSpace(fileStem) ? "abeMeda Catalog" : fileStem.Trim();
         var summary = CreateSummary(catalog);
         var handlerCounts = CountHandlers(catalog.Entries, summary);
-        var rows = new List<CatalogRecord>();
+        var rows = new List<CatalogItem>();
 
         var catalogProperties = CreateMediaProperties(catalog, summary, handlerCounts);
         foreach (var entry in catalog.Entries)
@@ -36,7 +37,7 @@ public static class AbeMedaNativeHierarchyBuilder
             {
                 properties[key] = value;
             }
-            rows.Add(new CatalogRecord($"file:{mediaName}/artifact/{ordinal}", $"Artifact {ordinal}", CatalogRecordKind.File)
+            rows.Add(new CatalogItem($"file:{mediaName}/artifact/{ordinal}", $"Artifact {ordinal}", CatalogItemKind.File)
             {
                 ParentId = null,
                 Size = 0L,

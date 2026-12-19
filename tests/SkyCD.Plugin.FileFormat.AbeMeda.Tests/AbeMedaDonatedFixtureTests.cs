@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -70,7 +71,7 @@ public sealed class AbeMedaDonatedFixtureTests : IClassFixture<AbeMedaDonatedFix
         Assert.Equal(2567, xml.Rows.Count(row => row.Properties.ContainsKey("ExportKind")));
         Assert.Equal(1409, xml.Rows.Count(row => row.Properties.ContainsKey("AbeMeda.ftype")));
         Assert.Equal(1283, xml.Rows.Count(row => row.Properties.ContainsKey("AbeMeda.creator")));
-        Assert.Equal("skycd-source", Assert.Single(xml.Rows, row => row.Kind == CatalogRecordKind.Media).Name);
+        Assert.Equal("skycd-source", Assert.Single(xml.Rows, row => row.Kind == CatalogItemKind.Media).Name);
     }
 
     [Fact]
@@ -86,8 +87,8 @@ public sealed class AbeMedaDonatedFixtureTests : IClassFixture<AbeMedaDonatedFix
     }
 
     private static (string? ParentId, string Name, long Size)[] Files(
-        IReadOnlyList<CatalogRecord> rows) =>
-        rows.Where(row => row.Kind == CatalogRecordKind.File)
+        IReadOnlyList<CatalogItem> rows) =>
+        rows.Where(row => row.Kind == CatalogItemKind.File)
             .Select(row => (row.ParentId, row.Name, row.Size))
             .OrderBy(row => row.ParentId, StringComparer.Ordinal)
             .ThenBy(row => row.Name, StringComparer.Ordinal)

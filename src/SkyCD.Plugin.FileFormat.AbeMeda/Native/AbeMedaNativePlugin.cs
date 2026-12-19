@@ -1,4 +1,5 @@
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Parsing;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -52,14 +53,17 @@ public sealed class AbeMedaNativePlugin : IFileReader, IContentAwareFileFormatCa
         }
     }
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken),
-            new ReadOnlyDictionary<string, object?>(metadata));
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, metadata, cancellationToken), cancellationToken);
+        foreach (var (name, value) in metadata)
+        {
+            catalog.Properties[name] = value;
+        }
     }
 
-    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+    private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

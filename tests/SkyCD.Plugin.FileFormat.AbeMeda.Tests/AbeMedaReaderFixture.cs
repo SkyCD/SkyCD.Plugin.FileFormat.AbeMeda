@@ -1,4 +1,6 @@
+using SkyCD.Testing;
 using System.Collections.Generic;
+using SkyCD.SDK.Models;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -41,7 +43,10 @@ internal static class AbeMedaReaderFixture
     internal static async Task<AbeMedaReadReport<TSummary>> ReadAsync<TSummary>(IFileReader reader, string path,
         CancellationToken cancellationToken = default)
     {
-        var (records, metadata) = reader.ReadAsync(path, cancellationToken);
+        using var catalog = new InMemoryCatalogRepository();
+        await reader.ReadAsync(path, catalog, cancellationToken);
+        var records = catalog.Items.GetAll();
+        var metadata = catalog.Properties;
         var items = await records.ToArrayAsync(cancellationToken);
         var summary = Assert.Single(metadata);
         Assert.Equal("skycd.abemeda_import_summary", summary.Key);
@@ -64,4 +69,4 @@ internal static class AbeMedaReaderFixture
     }
 }
 
-internal sealed record AbeMedaReadReport<TSummary>(IReadOnlyList<CatalogRecord> Rows, TSummary Summary);
+internal sealed record AbeMedaReadReport<TSummary>(IReadOnlyList<CatalogItem> Rows, TSummary Summary);

@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,7 +26,7 @@ public sealed class NeoFinderTextReaderTests
         Assert.True(document.Rows.Count >= 5);
 
         var rows = document.Rows.ToList();
-        Assert.Contains(rows, r => r.Kind == CatalogRecordKind.Media);
+        Assert.Contains(rows, r => r.Kind == CatalogItemKind.Media);
         Assert.Contains(rows, r => r.Name == "readme.txt");
         Assert.Contains(rows, r => r.Name == "crème brûlée.txt");
         Assert.Equal(4, document.Summary.ImportedRecordsCount);
@@ -79,7 +80,7 @@ public sealed class NeoFinderTextReaderTests
         using var stream = NeoFinderTextFixture.CreateMacPathExport();
         var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
         var rows = document.Rows.ToList();
-        Assert.Contains(rows, r => r.Name == "Docs" && r.Kind == CatalogRecordKind.Folder);
+        Assert.Contains(rows, r => r.Name == "Docs" && r.Kind == CatalogItemKind.Folder);
         Assert.Contains(rows, r => r.Name == "note.txt");
     }
 
@@ -99,7 +100,7 @@ public sealed class NeoFinderTextReaderTests
     {
         using var stream = NeoFinderTextFixture.CreateMultiCatalogExport();
         var document = await AbeMedaReaderFixture.ReadAsync(plugin, stream);
-        var media = document.Rows.Where(r => r.Kind == CatalogRecordKind.Media).ToList();
+        var media = document.Rows.Where(r => r.Kind == CatalogItemKind.Media).ToList();
         Assert.Equal(2, media.Count);
     }
 
@@ -111,7 +112,7 @@ public sealed class NeoFinderTextReaderTests
         Assert.True(document.Summary.IsPartialReport);
         Assert.Contains(document.Summary.SkippedReasons, r => r.StartsWith("Warning:"));
         Assert.All(document.Rows, row => Assert.Null(row.ParentId));
-        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogRecordKind.Media);
+        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogItemKind.Media);
     }
 
     [Fact]
@@ -128,7 +129,7 @@ public sealed class NeoFinderTextReaderTests
         Assert.Null(photos.ParentId);
         Assert.Contains(document.Rows, row => row.Name == "first.txt" && row.ParentId == docs.Id);
         Assert.Contains(document.Rows, row => row.Name == "second.txt" && row.ParentId == photos.Id);
-        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogRecordKind.Media);
+        Assert.DoesNotContain(document.Rows, row => row.Kind == CatalogItemKind.Media);
     }
 
     [Fact]
