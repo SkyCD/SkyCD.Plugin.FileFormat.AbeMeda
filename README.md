@@ -4,13 +4,13 @@
 [![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.AbeMeda/releases)
 [![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-# abeMeda
+# abeMeda Fileformats (readonly)
 
 This plugin lets SkyCD open catalogs and reports created by [abeMeda](https://abemeda.com/) and
 [NeoFinder](https://cdfinder.de/), programs that record what is on your drives and discs. With it
 installed, an abeMeda or NeoFinder export appears in SkyCD as an ordinary catalog: you can browse
 the recorded volumes, folders and files, search for entries, and see the details the export
-carried, such as sizes, dates, comments and labels. Importing is read-only: SkyCD never changes
+carried, such as sizes, dates, comments and labels. Opening is read-only: SkyCD never changes
 the original file and cannot write any of these formats back. Current abeMeda and NeoFinder 7
 native catalogs are recognized but not imported; for those, export a report in XML, CSV
 (comma-separated values) or tab-separated text from the original program first and import that
@@ -21,7 +21,7 @@ report instead.
 ### From the SkyCD marketplace (recommended)
 
 1. Open SkyCD and go to **Options → Plugins**.
-2. Search for "abeMeda" in the marketplace and choose **Install**.
+2. Search for "abeMeda Fileformats (readonly)" in the marketplace and choose **Install**.
 3. SkyCD activates the plugin; restart is not required.
 
 ### Manual installation
