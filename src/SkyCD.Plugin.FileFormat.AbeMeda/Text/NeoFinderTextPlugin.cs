@@ -1,12 +1,15 @@
 using System.Threading.Tasks;
 using CsvHelper;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.Text.Encodings;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -28,7 +31,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Text;
 /// <see cref="NeoFinderTextProfile"/> and rejects ambiguous layouts instead of guessing.
 /// The recommended export configuration is documented in <c>docs/plugins/neofinder-text.md</c>.
 /// </remarks>
-public sealed class NeoFinderTextPlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class NeoFinderTextPlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     private static readonly string[] GenericSkyCdHeaders = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
 

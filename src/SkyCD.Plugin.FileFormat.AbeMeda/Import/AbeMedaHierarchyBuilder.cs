@@ -1,10 +1,10 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using SkyCD.Plugin.FileFormat.AbeMeda.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Import;
 
@@ -268,7 +268,7 @@ public static class AbeMedaHierarchyBuilder
             ParentId = parentId,
             Size = item is null ? 0L : ReadSize(item),
             ChildrenCount = 0L,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(CreateEntryProperties(item, parseResult))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(CreateEntryProperties(item, parseResult))
         };
     }
 

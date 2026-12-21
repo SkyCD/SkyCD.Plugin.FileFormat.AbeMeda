@@ -1,12 +1,12 @@
 using System.IO;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;

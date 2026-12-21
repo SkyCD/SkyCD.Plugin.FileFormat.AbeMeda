@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,7 +10,7 @@ using SkyCD.Plugin.FileFormat.AbeMeda.Native.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Models;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;

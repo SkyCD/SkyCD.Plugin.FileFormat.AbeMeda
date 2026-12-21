@@ -1,11 +1,13 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.FileFormat.AbeMeda.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -21,7 +23,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda;
 /// exports (read-only). Native-catalog fidelity is not promised: thumbnail and preview
 /// payloads are treated as unavailable and retained as presence markers only.
 /// </summary>
-public sealed class AbeMedaPlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class AbeMedaPlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     public AbeMedaPlugin(ITranslationService registry)
     {
