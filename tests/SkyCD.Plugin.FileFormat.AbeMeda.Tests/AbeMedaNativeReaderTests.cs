@@ -1,7 +1,7 @@
 using System.Threading.Tasks;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;

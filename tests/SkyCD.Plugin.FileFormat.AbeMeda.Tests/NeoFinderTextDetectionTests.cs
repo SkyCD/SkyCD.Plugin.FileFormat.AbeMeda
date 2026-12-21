@@ -2,7 +2,8 @@ using System.IO;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text;
 using Xunit;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Tests;
 
@@ -85,7 +86,7 @@ public sealed class NeoFinderTextDetectionTests
     [Fact]
     public void PluginIsReadOnly()
     {
-        Assert.IsAssignableFrom<IFileReader>(plugin);
-        Assert.False((object)plugin is IFileWriter);
+        Assert.IsAssignableFrom<IFileReaderCapability>(plugin);
+        Assert.False((object)plugin is IFileWriterCapability);
     }
 }

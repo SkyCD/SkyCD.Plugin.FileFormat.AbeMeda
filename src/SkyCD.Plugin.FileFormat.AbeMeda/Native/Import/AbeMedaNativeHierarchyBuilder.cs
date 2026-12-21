@@ -1,11 +1,11 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 
@@ -42,7 +42,7 @@ public static class AbeMedaNativeHierarchyBuilder
                 ParentId = null,
                 Size = 0L,
                 ChildrenCount = 0L,
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
             });
         }
 

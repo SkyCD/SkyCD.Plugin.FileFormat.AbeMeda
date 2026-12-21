@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -9,7 +9,7 @@ using System.Threading;
 using SkyCD.Text.Formatting;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Exceptions;
 using SkyCD.Plugin.FileFormat.AbeMeda.Text.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.Plugin.FileFormat.AbeMeda.Text.Import;
 
@@ -210,7 +210,7 @@ public static class NeoFinderTextHierarchyBuilder
                 nodesById[mediaId] = new CatalogItem(mediaId, mediaName, CatalogItemKind.Media)
                 {
                     Size = 0,
-                    Properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
+                    Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
                     {
                         ["NeoFinderSource"] = "text-export",
                     }
@@ -231,7 +231,7 @@ public static class NeoFinderTextHierarchyBuilder
                 {
                     ParentId = currentParentId,
                     Size = 0,
-                    Properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
+                    Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
                 };
             }
 
@@ -272,7 +272,7 @@ public static class NeoFinderTextHierarchyBuilder
             ParentId = currentParentId,
             Size = ParseSize(sizeText),
             ChildrenCount = 0,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 

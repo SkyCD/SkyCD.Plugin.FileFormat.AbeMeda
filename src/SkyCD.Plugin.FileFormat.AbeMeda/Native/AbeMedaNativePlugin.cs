@@ -1,9 +1,12 @@
 using SkyCD.Plugin.FileFormat.AbeMeda.Import;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Import;
 using SkyCD.Plugin.FileFormat.AbeMeda.Native.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -20,7 +23,7 @@ namespace SkyCD.Plugin.FileFormat.AbeMeda.Native;
 /// layer; the extended <c>.abeMeda7</c>/<c>.neofinder7</c> generation is
 /// recognized and directs users to the supported exports.
 /// </summary>
-public sealed class AbeMedaNativePlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class AbeMedaNativePlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new(

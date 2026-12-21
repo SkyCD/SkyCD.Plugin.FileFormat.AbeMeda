@@ -16,7 +16,7 @@
         <AssemblyTitle>abeMeda Fileformats (readonly)</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.7</Version>
+        <Version>0.1.8</Version>
         <PackageId>SkyCD.Plugin.FileFormat.AbeMeda</PackageId>
         <Description>Open native abeMeda catalogs, XML catalogs, and compatible NeoFinder text exports in read-only mode.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
